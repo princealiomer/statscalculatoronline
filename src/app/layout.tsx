@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
-    default: "Statistics Calculator — Free Online Stats Tools",
+    default: "Statistics Calculator — Free Online (373+ Tools)",
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.metaDescription,
@@ -51,13 +51,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: siteConfig.locale,
     siteName: siteConfig.name,
-    title: "Statistics Calculator — Free Online Stats Tools",
+    title: "Statistics Calculator — Free Online (373+ Tools)",
     description: siteConfig.metaDescription,
     // url omitted on purpose — child routes set openGraph.url to match their canonical
   },
   twitter: {
     card: "summary_large_image",
-    title: "Statistics Calculator — Free Online Stats Tools",
+    title: "Statistics Calculator — Free Online (373+ Tools)",
     description: siteConfig.metaDescription,
   },
   robots: {

@@ -8,18 +8,25 @@ import { buildPageMetadata } from "@/lib/seo/meta";
 import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Statistics Calculator — Free Online Stats Tools",
+  title: "Statistics Calculator — Free Online (373+ Tools)",
   description:
-    "Free statistics calculator online. Instant t-tests, standard deviation, mean median mode, probability, regression, and 200+ calculators with formulas and steps. No signup.",
+    "Free statistics calculator online for t-tests, SD, mean median mode, probability, and regression. Instant formulas, steps, and PDF export — no signup.",
   path: "/",
   keywords: [
     ...siteConfig.keywords,
     "free statistics calculator",
     "online statistics calculator",
     "online stats calculator",
+    "stats calculator online",
     "best statistics calculator online",
     "calculator for statistics online",
     "statistics online calculator",
+    "statscalculator",
+    "statistics+calculator",
+    "statulator",
+    "statuator",
+    "statcalc statistical calculators official website",
+    "stats kingdom statistics calculator official website",
   ],
   brandMode: "none",
 });

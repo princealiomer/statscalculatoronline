@@ -56,9 +56,10 @@ export function calculatorKeywords(calc: CalculatorDef): string[] {
 export function calculatorMetaDescription(calc: CalculatorDef): string {
   const guide = getCalculatorGuide(calc);
   const display = calculatorDisplayTitle(calc);
-  const blurb = seoBySlug[calc.slug]?.blurb;
+  const blurb = seoBySlug[calc.slug]?.blurb?.trim();
+  // Blurbs are SERP-complete — do not append registry description (it truncates CTAs mid-sentence).
   const raw = blurb
-    ? `${blurb} ${calc.description}.`
+    ? blurb
     : `Free ${display} — ${calc.description}. ${guide.overview} Instant results with clear formulas and steps.`;
   return seoDescription(raw);
 }

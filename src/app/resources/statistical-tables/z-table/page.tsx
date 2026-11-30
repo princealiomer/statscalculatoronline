@@ -12,18 +12,21 @@ import {
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Z-Table Calculator",
+  title: "Z Table Online — Free Critical Values",
   description:
-    "Free z table calculator with one-tailed and two-tailed standard normal critical values for common α levels. Instant reference on Stats Calculator Online.",
+    "Free z table online with one-tailed and two-tailed standard normal critical values for common α levels. Instant lookup — no signup.",
   path: "/resources/statistical-tables/z-table",
   keywords: [
     "z table calculator",
     "z table",
     "z-table",
+    "z table online",
+    "z table -1",
     "standard normal table",
     "normal cdf",
     "critical value",
   ],
+  brandMode: "none",
 });
 
 export default function ZTablePage() {

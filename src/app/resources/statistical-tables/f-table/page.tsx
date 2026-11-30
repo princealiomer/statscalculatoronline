@@ -12,11 +12,12 @@ import {
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "F-Table",
+  title: "F Table — Free Critical Values (α=0.05)",
   description:
-    "F distribution critical values at α = 0.05 for ANOVA and variance ratio tests. Free table on Stats Calculator Online.",
+    "Free F table with critical values at α = 0.05 for ANOVA and variance-ratio tests. Instant df lookup — no signup.",
   path: "/resources/statistical-tables/f-table",
-  keywords: ["f table", "f critical value", "anova table"],
+  keywords: ["f table", "f score table", "f critical value", "anova table", "f distribution table"],
+  brandMode: "none",
 });
 
 export default function FTablePage() {

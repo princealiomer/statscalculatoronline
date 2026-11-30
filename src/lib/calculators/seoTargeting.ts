@@ -17,7 +17,7 @@ export type SeoTarget = {
 export const seoBySlug: Record<string, SeoTarget> = {
   "prime-number-checker": {
     metaTitle: "Prime Number Checker",
-    serpTitle: "Prime Number Checker — Instant Free Yes/No",
+    serpTitle: "Prime Number Checker — Free Instant Yes/No",
     brandMode: "none",
     keywords: [
       "prime number checker",
@@ -47,12 +47,15 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "is 4 a prime number calculator",
       "is 7 a prime number calculator",
       "is prime calculator",
+      "is this number prime",
       "calculator prime",
       "prime calculator",
       "prime counter",
+      "prime number counter",
+      "prime checker online",
     ],
     blurb:
-      "Check if any number is prime in one click. Instant Yes/No prime number checker — free, no signup, works in your browser.",
+      "Free prime number checker: enter any integer and get an instant Yes/No. Fast, accurate, no signup — check if a number is prime online now.",
   },
   "sample-standard-deviation-calculator": {
     metaTitle: "Free SD Calculator Online",
@@ -198,12 +201,16 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "mean median calculator",
       "median average calculator",
       "what is the average calculator",
+      "mean mode median calculator",
+      "mode median and mean calculator",
+      "mean median mode finder",
     ],
-    blurb: "Free mean, median, and mode calculator — paste your data for instant results.",
+    blurb:
+      "Free mean median mode calculator — paste numbers and get average, median, and mode instantly. Clear formulas, no signup.",
   },
   "mode-calculator": {
     metaTitle: "Mode Calculator",
-    serpTitle: "Mode Calculator — Find the Most Frequent Value",
+    serpTitle: "Mode Calculator — Most Frequent Value Free",
     brandMode: "none",
     keywords: [
       "mode calculator",
@@ -216,11 +223,12 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "mode mean median calculator",
       "mode median and mean calculator",
     ],
-    blurb: "Free mode calculator — paste your list and get the most frequent value(s) instantly. No signup.",
+    blurb:
+      "Free mode calculator: paste your list and find the most frequent value(s) instantly. Handles multimodal data — no signup.",
   },
   "fraction-calculator": {
     metaTitle: "Fraction Calculator",
-    serpTitle: "Fraction Calculator — Add Subtract Multiply Divide",
+    serpTitle: "Fraction Calculator — Free Add Subtract Divide",
     brandMode: "none",
     keywords: [
       "fraction calculator",
@@ -228,6 +236,7 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "calculator fractions",
       "calculator for fractions",
       "calculator fraction",
+      "online calculator fractions",
       "fraction calculater",
       "fraction coculator",
       "fraction calendar",
@@ -237,9 +246,11 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "estimating fractions calculator",
       "simplest form calculator",
       "simplify mixed fractions calculator",
+      "fractions average calculator",
+      "-2 as a fraction",
     ],
     blurb:
-      "Free fraction calculator — add, subtract, multiply, or divide any two fractions and get a simplified answer instantly.",
+      "Free fraction calculator online — add, subtract, multiply, or divide fractions and simplify the answer instantly. No signup.",
   },
   "average-calculator": {
     metaTitle: "Average Calculator",
@@ -264,27 +275,43 @@ export const seoBySlug: Record<string, SeoTarget> = {
   },
   "descriptive-statistics-calculator": {
     metaTitle: "Descriptive Statistics Calculator",
+    serpTitle: "Descriptive Statistics Calculator — Free Online",
+    brandMode: "none",
     keywords: [
       "descriptive statistics calculator",
+      "descriptive stats calculator",
       "statistics calculator",
       "stats calculator",
       "statistical calculator",
       "calculator soup descriptive statistics",
       "biostatistics calculator",
+      "data calculator",
+      "data calculate",
     ],
-    blurb: "Full descriptive stats: mean, SD, skewness, kurtosis, outliers, and more.",
+    blurb:
+      "Free descriptive statistics calculator — mean, SD, skewness, kurtosis, outliers, and more from your data. Instant results, no signup.",
   },
   "basic-statistics-calculator": {
+    serpTitle: "Basic Statistics Calculator — Free Online",
+    brandMode: "none",
     keywords: [
       "statistics calculator",
       "stats calculator",
       "basic statistics calculator",
       "stat calculator",
       "statistic calculator",
+      "stats calc",
+      "stat calc",
+      "sta calculator",
+      "prob and stats calculator",
     ],
+    blurb:
+      "Free basic statistics calculator — min, max, mean, median, mode, SD, and variance in one click. No signup.",
   },
   "one-sample-t-test-calculator": {
     metaTitle: "Free t-Test Calculator",
+    serpTitle: "t-Test Calculator — Free p-Value & Steps",
+    brandMode: "none",
     keywords: [
       "t test calculator",
       "t-test calculator",
@@ -311,11 +338,28 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "t test tool",
       "calculate t test",
       "calculadora t",
+      "t calculator",
+      "t test calcs",
+      "test statistic calculator",
+      "compute the test statistic calculator",
+      "calculate test statistic calculator",
+      "calculate test statistic",
+      "how to calculate t-statistic",
+      "how to calculate t statistic",
+      "calculate t statistic",
+      "calculator for t statistic",
+      "t statistic calculator",
+      "t statistics calculator",
+      "t static calculator",
+      "calculate t statistic calculator",
     ],
-    blurb: "Free Student’s t-test calculator — p-value, formulas, steps, and PDF export. No signup.",
+    blurb:
+      "Free t-test calculator: one-sample Student’s t with p-value, formulas, and step-by-step results. Export PDF — no signup.",
   },
   "two-sample-t-test-calculator": {
     metaTitle: "Two Sample t-Test Calculator",
+    serpTitle: "Two Sample t-Test Calculator — Free Online",
+    brandMode: "none",
     keywords: [
       "2 sample t test calculator",
       "t test calculator for two samples",
@@ -327,8 +371,10 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "difference between two means calculator",
       "t-test calculator",
       "student t-test calculator",
+      "t test calculator",
     ],
-    blurb: "Free two-sample t-test calculator — compare means with pooled or Welch options.",
+    blurb:
+      "Free two-sample t-test calculator — compare means with pooled or Welch options, p-value, and steps. No signup.",
   },
   "two-sample-paired-t-test-calculator": {
     keywords: [
@@ -338,8 +384,26 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "student t test calculator",
     ],
   },
+  "p-value-calculator": {
+    metaTitle: "Test Statistic & P-Value Calculator",
+    serpTitle: "Test Statistic Calculator — Free p-Value",
+    brandMode: "none",
+    keywords: [
+      "test statistic calculator",
+      "compute the test statistic calculator",
+      "calculate test statistic calculator",
+      "calculate test statistic",
+      "p value calculator",
+      "p-value calculator",
+      "convert test statistic to p value",
+    ],
+    blurb:
+      "Free test statistic calculator — convert z, t, F, or chi-square scores to p-values instantly. Clear formulas, no signup.",
+  },
   "students-t-distribution-calculator": {
     metaTitle: "t Distribution Calculator",
+    serpTitle: "t Statistic Calculator — Free Online",
+    brandMode: "none",
     keywords: [
       "t distribution calculator",
       "t-distribution calculator",
@@ -351,8 +415,16 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "t distribution on calculator",
       "calculator for t statistic",
       "t statistic calculator",
+      "t statistics calculator",
       "t score calculator",
+      "t static calculator",
+      "how to calculate t-statistic",
+      "how to calculate t statistic",
+      "calculate t statistic",
+      "calculate t statistic calculator",
     ],
+    blurb:
+      "Free t statistic / t distribution calculator — PDF, CDF, and quantiles for Student’s t. Instant results, no signup.",
   },
   "critical-value-calculator": {
     metaTitle: "Critical Value Calculator",
@@ -431,6 +503,8 @@ export const seoBySlug: Record<string, SeoTarget> = {
   },
   "square-calculator": {
     metaTitle: "Square Calculator (x²)",
+    serpTitle: "Square Calculator — x² Free Online Tool",
+    brandMode: "none",
     keywords: [
       "square calculator",
       "calculator squared",
@@ -457,6 +531,11 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "calculator with squared",
       "square in calculator",
       "square checker",
+      "2 squared calculator",
+      "calculate squared",
+      "squared on a calculator",
+      "14.9 squared",
+      "8.7 squared",
       "1.8 squared",
       "1.79 squared",
       "12.8 squared",
@@ -467,18 +546,24 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "11.4 squared",
       "29.5 squared",
     ],
-    blurb: "Free square calculator — enter any number and get x² instantly.",
+    blurb:
+      "Free square calculator: enter any number and get x² instantly. Works for decimals and negatives — no signup.",
   },
   "circle-calculator": {
     metaTitle: "Circle Calculator",
+    serpTitle: "Circle Calculator — Area & Circumference Free",
+    brandMode: "none",
     keywords: [
       "circle calculator",
       "circle stats",
       "online circle measurement tool",
       "circumference calculator",
       "area of circle calculator",
+      "standard form of a circle calculator",
+      "calculateur circonférence",
     ],
-    blurb: "Free circle calculator for circumference, area, radius, and diameter.",
+    blurb:
+      "Free circle calculator — circumference, area, radius, and diameter from any one measurement. Instant results, no signup.",
   },
   "midhinge-calculator": {
     metaTitle: "Midhinge Calculator",
@@ -590,6 +675,8 @@ export const seoBySlug: Record<string, SeoTarget> = {
   },
   "simple-linear-regression-calculator": {
     metaTitle: "Linear Regression Calculator",
+    serpTitle: "Linear Regression Calculator — Free Online",
+    brandMode: "none",
     keywords: [
       "linear regression calculator",
       "linear regression formula calculator",
@@ -598,10 +685,19 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "regression analysis online calculator",
       "regression linear calculator",
       "calculator regression",
+      "linear regression by calculator",
+      "calculator for linear regression",
+      "linear regression analysis calculator",
+      "calculator linear regression",
+      "simple regression analysis calculator",
     ],
+    blurb:
+      "Free linear regression calculator — slope, intercept, r, and predictions from your X/Y data. Formulas and steps included.",
   },
   "normal-distribution-calculator": {
     metaTitle: "Normal Distribution Calculator",
+    serpTitle: "Normal Distribution Calculator — Free PDF/CDF",
+    brandMode: "none",
     keywords: [
       "normal distribution calculator",
       "normal cdf calculator",
@@ -612,7 +708,16 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "normally distributed calculator",
       "normal distributions calculator",
       "calculator normal cdf",
+      "normal distribution solver",
+      "normal distribution calc",
+      "probability distribution calculator",
+      "probability distribution calc",
+      "probability distribution calculator mean",
+      "online probability distribution calculator",
+      "distributions calculator",
     ],
+    blurb:
+      "Free normal distribution calculator — PDF, CDF, z-scores, and quantiles for any mean and SD. Instant results, no signup.",
   },
   "expected-value-calculator": {
     metaTitle: "Expected Value Calculator",
@@ -626,12 +731,16 @@ export const seoBySlug: Record<string, SeoTarget> = {
   },
   "basic-probability-calculator": {
     metaTitle: "Probability Calculator",
+    serpTitle: "Probability Calculator — Free Online Tool",
+    brandMode: "none",
     keywords: [
       "probability calculator",
       "basic probability calculator",
       "calculate probability calculator",
       "experimental probability calculator",
     ],
+    blurb:
+      "Free probability calculator for unions, intersections, and conditionals. Instant results with formulas — no signup.",
   },
   "combinations-with-replacement-calculator": {
     keywords: ["combination with replacement calculator", "combinations with replacement"],
@@ -651,8 +760,19 @@ export const seoBySlug: Record<string, SeoTarget> = {
   },
   "pin-generator": {
     metaTitle: "PIN Generator",
-    keywords: ["pin generator", "pin gen", "generate pin", "generate a pin", "random pin generator"],
-    blurb: "Free PIN generator — create numeric PINs with or without repeated digits.",
+    serpTitle: "PIN Generator / PIN Calculator — Free Online",
+    brandMode: "none",
+    keywords: [
+      "pin generator",
+      "pin gen",
+      "generate pin",
+      "generate a pin",
+      "random pin generator",
+      "pin calculator",
+      "pin simulator",
+    ],
+    blurb:
+      "Free PIN generator and PIN calculator — create secure numeric PINs with or without repeats. Instant, no signup.",
   },
   "character-counter": {
     metaTitle: "Character Calculator",
@@ -836,6 +956,58 @@ export const seoBySlug: Record<string, SeoTarget> = {
     keywords: ["log calculator online", "calculator log", "logarithm calculator"],
   },
   "f-distribution-calculator": {
-    keywords: ["f statistic calculator", "f score calculator", "f distribution calculator"],
+    serpTitle: "F Score / F Distribution Calculator — Free",
+    brandMode: "none",
+    keywords: [
+      "f statistic calculator",
+      "f score calculator",
+      "f score table",
+      "f table",
+      "f distribution calculator",
+    ],
+    blurb:
+      "Free F distribution calculator — PDF, CDF, and critical values for ANOVA. Pair with our F-table for quick lookups.",
+  },
+  "molecular-weight-calculator": {
+    metaTitle: "Chemical Formula / Molecular Weight Calculator",
+    serpTitle: "Chemical Formula Calculator — Free Online",
+    brandMode: "none",
+    keywords: [
+      "chemical calculator",
+      "chemistry calc",
+      "chemistry calculators",
+      "chem calc",
+      "formula calculator chemistry",
+      "chemical formula calculator",
+      "calculator for chemistry online",
+      "webqc chemistry calculators official website",
+      "molecular weight calculator",
+    ],
+    blurb:
+      "Free chemical formula calculator — enter a formula and get molar mass instantly. Fast chemistry helper, no signup.",
+  },
+  "proportion-calculator": {
+    metaTitle: "Proportion Confidence Interval Calculator",
+    serpTitle: "Proportion Confidence Interval Calculator",
+    brandMode: "none",
+    keywords: [
+      "proportion confidence interval calculator",
+      "confidence interval calculator",
+      "statistical confidence calculator",
+    ],
+    blurb:
+      "Free proportion confidence interval calculator — Wilson/normal approx from successes and n. Instant CI, no signup.",
+  },
+  "standard-deviation-calculator": {
+    metaTitle: "Confidence Interval for SD Calculator",
+    serpTitle: "CI for Standard Deviation Calculator — Free",
+    brandMode: "none",
+    keywords: [
+      "confidence interval for standard deviation calculator",
+      "confidence interval calculator",
+      "statistical confidence calculator",
+    ],
+    blurb:
+      "Free confidence interval for standard deviation calculator — chi-square based CI from sample SD and n. No signup.",
   },
 };

@@ -12,9 +12,9 @@ import {
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Chi-Square Table Calculator",
+  title: "Chi-Square Table Calculator — Free Online",
   description:
-    "Free chi-square table calculator — χ² critical values by degrees of freedom for common α levels. Instant reference.",
+    "Free chi-square table calculator — χ² critical values by degrees of freedom for common α levels. Instant lookup, no signup.",
   path: "/resources/statistical-tables/chi-square-table",
   keywords: [
     "chi-square table calculator",
@@ -22,6 +22,7 @@ export const metadata: Metadata = buildPageMetadata({
     "chi square table",
     "chi-square critical value",
   ],
+  brandMode: "none",
 });
 
 export default function ChiTablePage() {
