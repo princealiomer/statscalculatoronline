@@ -31,6 +31,7 @@ export function fieldsAdv(engine: string): FieldDef[] | null {
           "data",
           engine === "point-biserial" ? "binary,continuous pairs" : "x,y pairs",
           engine === "point-biserial" ? "0,12.5\n1,18.2\n0,11.0" : "1,2\n2,4\n3,5\n4,4\n5,7",
+          engine === "point-biserial" ? "0,10\n0,12\n0,11\n1,15\n1,14\n1,16\n0,13\n1,17" : undefined,
         ),
       ];
     case "bartlett":

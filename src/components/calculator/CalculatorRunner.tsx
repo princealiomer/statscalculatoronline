@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import type { CalculatorDef } from "@/lib/calculators/types";
 import type { FieldDef } from "@/lib/calculators/fields";
+import { sampleValuesFor } from "@/lib/calculators/sampleInputs";
 import type { CalcResult } from "@/lib/stats/format";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,19 +42,6 @@ const ChartPreview = dynamic(
   () => import("@/components/calculator/ChartPreview").then((m) => m.ChartPreview),
   { ssr: false, loading: () => null },
 );
-
-const SAMPLE_DATA: Record<string, string> = {
-  data: "12, 15, 14, 18, 21, 19, 16, 14, 22, 17, 15, 20",
-  experimental: "48.2",
-  theoretical: "50",
-  oddsFor: "3",
-  oddsAgainst: "2",
-  text: "Stats Calculator Online makes free reports easy. Stats Calculator Online helps students write results.",
-  names: "Ada\nGrace\nAlan\nKatherine\nDorothy",
-  current: "85",
-  desired: "90",
-  finalWeight: "20",
-};
 
 function initialValues(fields: FieldDef[]) {
   const init: Record<string, string> = {};
@@ -93,18 +81,7 @@ export function CalculatorRunner({
   }
 
   function onLoadSample() {
-    setValues((prev) => {
-      const next = { ...prev };
-      for (const f of fields) {
-        if (SAMPLE_DATA[f.name] != null) next[f.name] = SAMPLE_DATA[f.name];
-        else if (f.type === "textarea" && f.name === "data") {
-          if (calculator.engine === "gpa") next[f.name] = "A, 3\nB+, 4\nA-, 3";
-          else if (calculator.engine === "grade-weighted") next[f.name] = "92, 20\n85, 30\n88, 50";
-          else next[f.name] = SAMPLE_DATA.data;
-        }
-      }
-      return next;
-    });
+    setValues((prev) => sampleValuesFor(calculator.engine, fields, prev));
     setResult(null);
   }
 

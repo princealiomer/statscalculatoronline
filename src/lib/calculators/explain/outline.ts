@@ -1,6 +1,7 @@
 import type { CalculatorDef } from "@/lib/calculators/types";
 import { getCategory } from "@/lib/calculators/registry";
 import { siteConfig } from "@/config/site";
+import { getSlugGuide } from "./bySlug";
 import {
   domainFor,
   faqForDomain,
@@ -308,12 +309,15 @@ export function buildOutline(
     sectionsForEngine(calc, tool),
   );
 
+  const slug = getSlugGuide(calc.slug);
+
   const definition =
     guide.overview ||
-    `The ${tool} calculator on ${siteConfig.name} computes ${desc.toLowerCase()}. Enter the values shown on this page to get an instant result with the working method.`;
+    `${tool} computes ${desc.charAt(0).toLowerCase()}${desc.slice(1)} from the inputs on this page.`;
 
   const problemSolved = guide.whenToUse || d.problemSolved;
   const whenToRely = guide.whenToUse || d.whenToRely;
+  // Prefer worked example as scenario when present — never generic "paste a clean numeric sample"
   const scenario = guide.example || d.scenario;
 
   const rawFormulas = uniqueFormulas(
@@ -321,26 +325,25 @@ export function buildOutline(
   );
 
   const variableBreakdown = uniqueStrings([
-    ...rawFormulas.slice(0, 3).map((f) => f.note || `${f.label}: see the formula card.`),
+    ...rawFormulas.slice(0, 4).map((f) => f.note || `${f.label}: matches the labeled inputs above.`),
     ...d.variableHints,
-  ]);
+  ]).slice(0, 6);
 
   const sampleCalculation = guide.example || d.sampleCalculation;
 
   const decoding = guide.interpretation?.length ? guide.interpretation : d.decoding;
 
-  const redFlags = uniqueStrings([...d.redFlags, ...(guide.tips ?? []).slice(0, 2)]);
+  const redFlags = uniqueStrings([...(guide.tips ?? []).slice(0, 2), ...d.redFlags]).slice(0, 5);
 
   const troubleshooting =
     guide.faq && guide.faq.length > 0
-      ? guide.faq
-      : (faqForEngine(calc) ?? faqForDomain(domain, tool));
+      ? guide.faq.slice(0, 3)
+      : (faqForEngine(calc) ?? faqForDomain(domain, tool)).slice(0, 3);
 
   const uiTips = uniqueStrings([
     ...(guide.howTo ?? []).slice(0, 3),
     ...d.uiHints,
-    "After results appear, read the steps to confirm the method matched your intent.",
-  ]).slice(0, 6);
+  ]).slice(0, 5);
 
   return {
     toolName: tool,
@@ -361,8 +364,8 @@ export function buildOutline(
     formula: {
       intro:
         rawFormulas.length > 0
-          ? `The formula below is the one used for ${tool} on ${siteConfig.name}. Symbols match the input labels on this page.`
-          : `Enter your values above, then review the step-by-step working for ${tool}. Formula cards appear here when a closed-form expression is available.`,
+          ? `The formula below is used for ${tool} on ${siteConfig.name}. Each symbol matches an input label on this page.`
+          : `No closed-form card is listed for ${tool}. Enter values above and read the step-by-step working after Calculate.`,
       formulas: rawFormulas,
       variableBreakdown,
       sampleCalculation,
@@ -378,5 +381,8 @@ export function buildOutline(
     benchmarks: d.benchmarks,
     integrations: d.integrations,
     uiTips,
+    lead: slug?.lead,
+    references: slug?.references,
+    reviewedAt: slug ? "2026-12-02" : undefined,
   };
 }

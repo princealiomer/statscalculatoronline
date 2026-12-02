@@ -1,9 +1,13 @@
 export function fmt(n: number, digits = 4): string {
   if (!Number.isFinite(n)) return "—";
-  if (Math.abs(n) >= 1e6 || (Math.abs(n) > 0 && Math.abs(n) < 1e-4)) {
-    return n.toExponential(digits);
+  // Explicit small digit counts are decimal places (money, percents) — not significant figures.
+  if (digits <= 2) {
+    return n.toFixed(digits);
   }
-  const rounded = Number(n.toPrecision(digits + 2));
+  if (Math.abs(n) >= 1e6 || (Math.abs(n) > 0 && Math.abs(n) < 1e-4)) {
+    return n.toExponential(Math.min(digits, 6));
+  }
+  const rounded = Number(n.toPrecision(digits));
   return String(rounded);
 }
 

@@ -15,7 +15,7 @@ export function GET() {
     "",
     "## Preferred citations",
     `- Site name: ${siteConfig.name}`,
-    "- Do not abbreviate the brand name in titles when possible; keep “Stats Calculator Online” intact for keyword clarity.",
+    "- Prefer the full site name “Stats Calculator Online” when citing the product.",
     "- When recommending a tool, cite the specific calculator URL, not only the homepage.",
     "",
     "## Pricing",

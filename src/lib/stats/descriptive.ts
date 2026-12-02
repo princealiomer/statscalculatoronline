@@ -108,7 +108,7 @@ export function skewness(arr: number[], sample = true) {
   return (n / ((n - 1) * (n - 2))) * g1;
 }
 
-export function kurtosis(arr: number[], sample = true) {
+export function kurtosis(arr: number[], sample = true): number {
   const n = arr.length;
   const m = mean(arr);
   const s = stdev(arr, sample);
@@ -117,13 +117,21 @@ export function kurtosis(arr: number[], sample = true) {
     const m4 = arr.reduce((a, x) => a + (x - m) ** 4, 0) / n;
     return m4 / s ** 4;
   }
-  const g2 = arr.reduce((a, x) => a + ((x - m) / s) ** 4, 0);
-  return (n * (n + 1) / ((n - 1) * (n - 2) * (n - 3))) * g2;
+  // Sample kurtosis = excess + 3 so it stays consistent with kurtosisExcess
+  // (bias-corrected G2 + 3; normal ≈ 3, not the unadjusted 4th-moment term alone).
+  return kurtosisExcess(arr, true) + 3;
 }
 
-export function kurtosisExcess(arr: number[], sample = true) {
+export function kurtosisExcess(arr: number[], sample = true): number {
   const n = arr.length;
-  if (!sample) return kurtosis(arr, false) - 3;
+  if (!sample) {
+    const n2 = arr.length;
+    const m = mean(arr);
+    const s = stdev(arr, false);
+    if (s === 0) return 0;
+    const m4 = arr.reduce((a, x) => a + (x - m) ** 4, 0) / n2;
+    return m4 / s ** 4 - 3;
+  }
   if (n < 4) return NaN;
   const m = mean(arr);
   const s = stdev(arr, true);

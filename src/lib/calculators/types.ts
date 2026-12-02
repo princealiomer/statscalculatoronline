@@ -15,4 +15,6 @@ export type CalculatorDef = {
   keywords?: string[];
   /** Optional SERP/H1 override (already includes words like Calculator/Checker) */
   metaTitle?: string;
+  /** When true: robots noindex and omit from XML sitemap until the tool PASSes QA */
+  noIndex?: boolean;
 };

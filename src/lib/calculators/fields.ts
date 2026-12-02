@@ -160,8 +160,27 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   if (engine === "percentile") {
     return [dataField, { name: "percentile", label: "Percentile (0-100)", type: "number", defaultValue: "50" }];
   }
-  if (["correlation", "covariance", "ci-corr", "slr", "quad-reg", "exp-reg", "poly-reg", "chart-scatter", "chart-ba", "chart-slope", "chart-bubble"].includes(engine)) {
+  if (
+    ["correlation", "covariance", "ci-corr", "slr", "quad-reg", "exp-reg", "chart-scatter", "chart-ba", "chart-slope", "chart-bubble"].includes(
+      engine,
+    )
+  ) {
     return [pairedField];
+  }
+  if (engine === "poly-reg") {
+    return [
+      {
+        ...pairedField,
+        defaultValue: "1,1\n2,4\n3,9\n4,16\n5,25",
+      },
+      {
+        name: "degree",
+        label: "Polynomial degree",
+        type: "number",
+        defaultValue: "2",
+        placeholder: "2–4",
+      },
+    ];
   }
   if (engine === "partial-corr") {
     return [{ name: "data", label: "x,y,z rows", type: "textarea", placeholder: "x,y,z per line" }];
@@ -234,8 +253,22 @@ export function fieldsForEngine(engine: string): FieldDef[] {
     ];
   }
   if (["two-sample-t", "mann-whitney", "permutation", "ci-diff-means", "levene", "kruskal", "one-way-anova", "welch-anova", "tukey", "scheffe", "dunnett", "games-howell", "dunn", "two-way-anova", "three-way-anova", "rm-anova", "ancova", "manova"].includes(engine)) {
+    const groupPlaceholders: Record<string, string> = {
+      "two-way-anova":
+        "y, FactorA, FactorB — one row per observation\n82, A, Low\n77, A, High\n68, B, Low\n85, B, High",
+      "three-way-anova":
+        "y, A, B, C — one row per observation\n5, A, X, 1\n6, A, Y, 1\n7, B, X, 2\n8, B, Y, 2",
+      "rm-anova":
+        "Subjects × conditions matrix (one row per subject)\n5, 6, 7\n6, 7, 8\n7, 8, 9\n8, 9, 10",
+      ancova: "y, group, covariate\n12, A, 40\n14, A, 42\n16, B, 38\n18, B, 41",
+      manova: "group, y1, y2, …\nA, 2.1, 3.2\nA, 2.3, 3.4\nB, 4.5, 5.1\nB, 4.8, 5.3",
+    };
+    const dataFieldForEngine: FieldDef = {
+      ...groupsField,
+      placeholder: groupPlaceholders[engine] ?? groupsField.placeholder,
+    };
     return [
-      groupsField,
+      dataFieldForEngine,
       ...(engine === "two-sample-t" || engine === "ci-diff-means"
         ? [
             {
@@ -533,7 +566,66 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         name: "data",
         label: "time,event[,group]",
         type: "textarea",
-        placeholder: "12,1\n18,0\n25,1",
+        placeholder:
+          engine === "km"
+            ? "12,1\n18,0\n25,1"
+            : "12,1,A\n18,0,A\n25,1,A\n14,1,B\n22,0,B\n30,1,B",
+        defaultValue:
+          engine === "logrank" || engine === "cox"
+            ? "12,1,A\n18,0,A\n25,1,A\n14,1,B\n22,0,B\n30,1,B"
+            : undefined,
+      },
+    ];
+  }
+  if (engine === "iv") {
+    return [
+      {
+        name: "data",
+        label: "Rows: y, x, z",
+        type: "textarea",
+        placeholder: "outcome, endogenous, instrument\n10,2,5\n12,3,6\n9,1,4",
+      },
+    ];
+  }
+  if (engine === "rdd") {
+    return [
+      {
+        name: "data",
+        label: "Rows: y, running variable",
+        type: "textarea",
+        placeholder: "y,x\n10,-2\n11,-0.5\n14,0.2\n13,1.5\n16,2.0",
+      },
+      { name: "cutoff", label: "Cutoff c", type: "number", defaultValue: "0" },
+      { name: "bandwidth", label: "Bandwidth (blank = SD)", type: "number", placeholder: "auto" },
+    ];
+  }
+  if (engine === "panel") {
+    return [
+      {
+        name: "data",
+        label: "Rows: y, x, entity",
+        type: "textarea",
+        placeholder: "y,x,id\n1,2,1\n2,3,1\n3,4,2\n5,6,2",
+      },
+    ];
+  }
+  if (engine === "crossover") {
+    return [
+      {
+        name: "data",
+        label: "subject, period1_y, period2_y, sequence",
+        type: "textarea",
+        placeholder: "id,p1,p2,AB or BA\n1,10,12,AB\n2,9,11,BA",
+      },
+    ];
+  }
+  if (engine === "vintage") {
+    return [
+      {
+        name: "data",
+        label: "cohort, age, rate",
+        type: "textarea",
+        placeholder: "2020,1,0.02\n2020,2,0.03\n2021,1,0.015",
       },
     ];
   }
@@ -737,6 +829,9 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   }
   if (engine === "factorial") {
     return [{ name: "n", label: "n", type: "number", defaultValue: "5" }];
+  }
+  if (engine === "factorial-design") {
+    return [{ name: "k", label: "Number of two-level factors (k)", type: "number", defaultValue: "3" }];
   }
   if (["combinations", "combinations-rep", "permutations", "permutations-rep"].includes(engine)) {
     return [

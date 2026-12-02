@@ -59,6 +59,12 @@ export type CalculatorOutline = {
   integrations: string[];
   /** Optional annotated UI tips for the on-page calculator */
   uiTips: string[];
+  /** Optional lead for the answer block / hero */
+  lead?: string;
+  /** Outbound references (stats pages) */
+  references?: { title: string; url?: string }[];
+  /** ISO date for last content review of this tool */
+  reviewedAt?: string;
 };
 
 /** Legacy partial guides still used as enrichment sources */

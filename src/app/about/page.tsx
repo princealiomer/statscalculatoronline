@@ -32,14 +32,36 @@ export default function AboutPage() {
             no account is required.
           </p>
           <p className="leading-relaxed text-muted-foreground">
-            Our full name is always <strong className="text-foreground">Stats Calculator Online</strong>{" "}
-            ({siteConfig.domain}) so search keywords stay clear and unbroken.
+            This site is published as <strong className="text-foreground">Stats Calculator Online</strong>{" "}
+            at {siteConfig.domain}. Editorial review is attributed to {siteConfig.editor}. Priority
+            statistics pages cite open references; engines that fail method QA are kept available but
+            noindexed until they PASS—see{" "}
+            <Link href="/methodology" className="underline underline-offset-2 hover:text-foreground">
+              Methodology
+            </Link>
+            .
+          </p>
+          <p className="leading-relaxed text-muted-foreground">
+            We aim for one definition and formula set per tool, a worked numeric example on priority
+            pages, and short domain shells so neighboring calculators do not share 75%+ of their
+            guide text. Contact{" "}
+            <a href={`mailto:${siteConfig.contactEmail}`} className="underline underline-offset-2">
+              {siteConfig.contactEmail}
+            </a>{" "}
+            to report an accuracy issue.
           </p>
           <p className="text-xs text-muted-foreground">Last updated: {siteConfig.contentUpdated}</p>
           <Separator />
           <div className="flex flex-wrap gap-2">
             <Button render={<Link href="/calculators" />} nativeButton={false}>
               Browse all calculators
+            </Button>
+            <Button
+              variant="outline"
+              render={<Link href="/methodology" />}
+              nativeButton={false}
+            >
+              Methodology
             </Button>
             <Button
               variant="outline"

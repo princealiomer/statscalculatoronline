@@ -161,7 +161,12 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
     case "storage-convert":
       return [
         n("value", "Value", "1"),
-        sel("from", "From", ["B", "KB", "MB", "GB", "TB", "PB"].map((u) => ({ value: u, label: u })), "GB"),
+        sel(
+          "from",
+          "From (IEC binary)",
+          ["B", "KiB", "MiB", "GiB", "TiB", "PiB"].map((u) => ({ value: u, label: u })),
+          "GiB",
+        ),
       ];
     case "cm-in":
       return [n("cm", "Centimeters", "30")];

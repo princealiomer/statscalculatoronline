@@ -122,7 +122,6 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "percentage calculator increase",
       "figure percent increase",
       "find increase percentage",
-      "omni percentage increase calculator",
       "online percentage increase calculator",
       "price increase percentage calculator",
       "calculate a percentage increase",
@@ -283,7 +282,6 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "statistics calculator",
       "stats calculator",
       "statistical calculator",
-      "calculator soup descriptive statistics",
       "biostatistics calculator",
       "data calculator",
       "data calculate",
@@ -309,8 +307,8 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "Free basic statistics calculator — min, max, mean, median, mode, SD, and variance in one click. No signup.",
   },
   "one-sample-t-test-calculator": {
-    metaTitle: "Free t-Test Calculator",
-    serpTitle: "t-Test Calculator — Free p-Value & Steps",
+    metaTitle: "One-Sample t-Test Calculator",
+    serpTitle: "One-Sample t-Test — p-Value & Steps",
     brandMode: "none",
     keywords: [
       "t test calculator",
@@ -401,8 +399,8 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "Free test statistic calculator — convert z, t, F, or chi-square scores to p-values instantly. Clear formulas, no signup.",
   },
   "students-t-distribution-calculator": {
-    metaTitle: "t Distribution Calculator",
-    serpTitle: "t Statistic Calculator — Free Online",
+    metaTitle: "Student t Distribution Calculator",
+    serpTitle: "Student t Distribution — PDF CDF Quantiles",
     brandMode: "none",
     keywords: [
       "t distribution calculator",
@@ -969,8 +967,8 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "Free F distribution calculator — PDF, CDF, and critical values for ANOVA. Pair with our F-table for quick lookups.",
   },
   "molecular-weight-calculator": {
-    metaTitle: "Chemical Formula / Molecular Weight Calculator",
-    serpTitle: "Chemical Formula Calculator — Free Online",
+    metaTitle: "Molecular Weight Calculator",
+    serpTitle: "Molecular Weight Calculator — Free Online",
     brandMode: "none",
     keywords: [
       "chemical calculator",
@@ -980,7 +978,6 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "formula calculator chemistry",
       "chemical formula calculator",
       "calculator for chemistry online",
-      "webqc chemistry calculators official website",
       "molecular weight calculator",
     ],
     blurb:

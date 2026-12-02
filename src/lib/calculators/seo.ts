@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { CalculatorDef } from "@/lib/calculators/types";
 import { getCategory } from "@/lib/calculators/registry";
-import { getCalculatorGuide, getCalculatorOutline } from "@/lib/calculators/explain";
+import { getCalculatorGuide, getCalculatorOutline, getSlugGuide } from "@/lib/calculators/explain";
 import { seoBySlug } from "@/lib/calculators/seoTargeting";
 import { categorySeo } from "@/lib/calculators/categorySeo";
 import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
@@ -54,40 +54,56 @@ export function calculatorKeywords(calc: CalculatorDef): string[] {
 }
 
 export function calculatorMetaDescription(calc: CalculatorDef): string {
-  const guide = getCalculatorGuide(calc);
-  const display = calculatorDisplayTitle(calc);
+  const slugGuide = getSlugGuide(calc.slug);
   const blurb = seoBySlug[calc.slug]?.blurb?.trim();
-  // Blurbs are SERP-complete — do not append registry description (it truncates CTAs mid-sentence).
-  const raw = blurb
-    ? blurb
-    : `Free ${display} — ${calc.description}. ${guide.overview} Instant results with clear formulas and steps.`;
+  // Prefer hand-written slug meta, then seoTargeting blurb — never concatenate description + overview.
+  const raw =
+    slugGuide?.metaDescription?.trim() ||
+    blurb ||
+    (() => {
+      const guide = getCalculatorGuide(calc);
+      const title = calc.title.replace(/\s+calculator$/i, "").trim();
+      // Hand-sized fallback — avoid repeating title+description and avoid mid-sentence …
+      const one = `${title}: ${calc.description.replace(/\.*$/, "")}. Free formulas and steps on ${siteConfig.name}.`;
+      return one.length <= 155 ? one : `${title} — ${calc.description.replace(/\.*$/, "")}. Free online.`;
+    })();
   return seoDescription(raw);
 }
 
 export function buildCalculatorMetadata(calc: CalculatorDef): Metadata {
   const path = `/calculators/${calc.category}/${calc.slug}`;
   const targeted = seoBySlug[calc.slug];
+  const display = calculatorDisplayTitle(calc);
+  // H1 and <title> share the same left side; serpTitle only when it still starts with the H1 stem.
+  const serp = targeted?.serpTitle?.trim();
+  const titleLeft =
+    serp && (serp === display || serp.startsWith(display.replace(/\s+Calculator$/i, "")))
+      ? serp
+      : display;
   return buildPageMetadata({
-    title: targeted?.serpTitle ?? calculatorDisplayTitle(calc),
+    title: titleLeft,
     description: calculatorMetaDescription(calc),
     path,
     keywords: calculatorKeywords(calc),
     type: "article",
     brandMode: targeted?.brandMode ?? "full",
+    noIndex: calc.noIndex === true,
   });
 }
 
-/** Self-contained 40–60 word lead answer for AI citation / featured snippets. */
+/** Self-contained lead answer for AI citation / featured snippets — single source, no double description. */
 export function calculatorAnswerBlock(calc: CalculatorDef): string {
+  const slugGuide = getSlugGuide(calc.slug);
   const outline = getCalculatorOutline(calc);
-  const definition = outline.whatIs.definition.replace(/\s+/g, " ").trim();
-  const display = calculatorDisplayTitle(calc);
-  const lead =
-    calc.slug === "prime-number-checker"
-      ? `A prime number checker tells you whether an integer is prime. Use this free prime number checker to enter any whole number and get an instant Yes/No result—no signup required. ${definition}`
-      : `The free ${display} computes ${calc.description.toLowerCase()}. ${definition}`;
-  if (lead.length <= 320) return lead;
-  return `${lead.slice(0, 317).replace(/\s+\S*$/, "").trimEnd()}…`;
+  const fromSlug = slugGuide?.lead?.replace(/\s+/g, " ").trim();
+  if (fromSlug) {
+    return fromSlug.length <= 320
+      ? fromSlug
+      : `${fromSlug.slice(0, 317).replace(/\s+\S*$/, "").trimEnd()}…`;
+  }
+  const definition = (outline.lead || outline.whatIs.definition).replace(/\s+/g, " ").trim();
+  if (definition.length <= 320) return definition;
+  return `${definition.slice(0, 317).replace(/\s+\S*$/, "").trimEnd()}…`;
 }
 
 /** ItemList + BreadcrumbList for category hub pages (`/calculators/[category]`). */
@@ -149,52 +165,12 @@ export function buildCategoryJsonLd(opts: {
 }
 
 export function buildCalculatorJsonLd(calc: CalculatorDef) {
-  const guide = getCalculatorGuide(calc);
-  const outline = getCalculatorOutline(calc);
   const cat = getCategory(calc.category);
   const url = `${siteConfig.url}/calculators/${calc.category}/${calc.slug}`;
   const pageName = calculatorDisplayTitle(calc);
-  const dateModified = siteConfig.contentUpdated;
 
-  const faqEntities = [
-    {
-      "@type": "Question",
-      name: `What is ${calc.title}?`,
-      acceptedAnswer: { "@type": "Answer", text: outline.whatIs.definition },
-    },
-    {
-      "@type": "Question",
-      name: `Is the ${calc.title} calculator free?`,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: `Yes. The ${pageName} on ${siteConfig.name} is free to use with no account required. It includes formulas, steps, and PDF / Word / CSV exports.`,
-      },
-    },
-    {
-      "@type": "Question",
-      name: `Why does ${calc.title} matter?`,
-      acceptedAnswer: { "@type": "Answer", text: outline.why.value },
-    },
-    {
-      "@type": "Question",
-      name: `What formulas does the ${calc.title} calculator use?`,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text:
-          outline.formula.formulas.length > 0
-            ? outline.formula.formulas
-                .map((f) => `${f.label}: ${f.latex}${f.note ? ` (${f.note})` : ""}`)
-                .join("; ")
-            : `See the formulas section on ${pageName}.`,
-      },
-    },
-    ...outline.troubleshooting.map((item) => ({
-      "@type": "Question" as const,
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer" as const, text: item.a },
-    })),
-  ];
-
+  // Keep BreadcrumbList + WebApplication only. FAQPage/HowTo were mismatched with on-page copy
+  // and dateModified was identical across every tool (fake freshness).
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -232,48 +208,13 @@ export function buildCalculatorJsonLd(calc: CalculatorDef) {
         description: calculatorMetaDescription(calc),
         url,
         isAccessibleForFree: true,
-        dateModified,
         featureList: [
-          "Domain-specific how-to guide",
           "Formulas with notation",
-          "Troubleshooting FAQ",
-          "Worked examples",
+          "Worked steps",
           "Free report exports where available",
           "Similar calculator widgets",
         ],
         provider: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
-      },
-      {
-        "@type": "Article",
-        headline: pageName,
-        description: calculatorAnswerBlock(calc),
-        dateModified,
-        author: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
-        publisher: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
-        mainEntityOfPage: url,
-        about: calc.title,
-      },
-      {
-        "@type": "HowTo",
-        name: `How to use the ${pageName}`,
-        description: outline.whatIs.definition,
-        totalTime: "PT10M",
-        step: [
-          { "@type": "HowToStep", position: 1, name: "Audit", text: outline.workflow.audit },
-          { "@type": "HowToStep", position: 2, name: "Diagnose", text: outline.workflow.diagnose },
-          { "@type": "HowToStep", position: 3, name: "Execute", text: outline.workflow.execute },
-          { "@type": "HowToStep", position: 4, name: "Measure", text: outline.workflow.measure },
-          ...guide.howTo.map((text, i) => ({
-            "@type": "HowToStep" as const,
-            position: i + 5,
-            name: `Calculator step ${i + 1}`,
-            text,
-          })),
-        ],
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: faqEntities,
       },
     ],
   };

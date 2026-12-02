@@ -8,7 +8,7 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
     howTo: [
       "Paste or type your data as numbers separated by commas, spaces, or new lines.",
       "Choose Sample if the data are a subset of a larger population; choose Population if they are the entire population.",
-      "Review the summary table and optional plots (histogram / box plot).",
+      "Review the summary table and step-by-step working (plots appear only on dedicated chart tools).",
     ],
     formulas: [
       { label: "Sample mean", latex: "\\bar{x}=\\dfrac{1}{n}\\sum_{i=1}^{n}x_i" },
@@ -31,41 +31,111 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "mean-median-mode": {
-    overview: "Computes the three classic measures of central tendency for a numeric list.",
-    howTo: ["Enter the data list.", "Read mean (arithmetic average), median (middle value), and mode (most frequent)."],
+    overview:
+      "The mean median mode calculator returns three measures of center for one numeric list: the arithmetic mean (average), the median (middle ordered value), and the mode (most frequent value). Use it when a homework or report asks for “mean, median, and mode” from the same sample.",
+    whenToUse:
+      "Use this page when you have raw numbers and need all three centers together. For only the most frequent value, open the Mode Calculator; for a full spread summary, open Descriptive Statistics.",
+    howTo: [
+      "Paste numbers separated by commas, spaces, or new lines (spreadsheet paste works).",
+      "Calculate to see mean, median, and every mode if the list is multimodal.",
+      "Compare the three: large gaps between mean and median usually signal skew or outliers.",
+    ],
     formulas: [
-      { label: "Mean", latex: "\\bar{x}=\\dfrac{\\sum x_i}{n}" },
-      { label: "Median", latex: "\\tilde{x}=\\text{middle of sorted }x_{(1)}\\le\\cdots\\le x_{(n)}" },
+      { label: "Mean", latex: "\\bar{x}=\\dfrac{1}{n}\\sum_{i=1}^{n}x_i" },
+      {
+        label: "Median (sorted data)",
+        latex: "\\tilde{x}=\\begin{cases}x_{((n+1)/2)} & n\\text{ odd}\\\\[4pt]\\tfrac{1}{2}\\bigl(x_{(n/2)}+x_{(n/2+1)}\\bigr) & n\\text{ even}\\end{cases}",
+      },
       { label: "Mode", latex: "\\mathrm{mode}=\\arg\\max_{v}\\#\\{i:x_i=v\\}" },
     ],
     interpretation: [
-      "Use the mean for roughly symmetric data without extreme outliers.",
-      "Prefer the median for skewed income-like distributions.",
-      "Mode is useful for categorical or multimodal data.",
+      "Mean is sensitive to extremes; median is resistant; mode ignores magnitude and only tracks frequency.",
+      "If mean ≈ median, the sample is roughly symmetric; if mean ≫ median, the right tail is heavy.",
+      "No unique mode means every value appears equally often (or the list is empty of repeats).",
     ],
-    tips: ["A set can be multimodal or have no unique mode."],
+    tips: [
+      "Strip labels and units before pasting—only the numeric tokens are used.",
+      "Report units with the answers (for example “minutes” or “USD”).",
+    ],
+    example:
+      "Data 2, 4, 4, 4, 5, 5, 7, 9 → mean = 5, median = 4.5, mode = 4. The mean sits above the median because of the larger values 7 and 9.",
   },
 
   "prime-check": {
     overview:
-      "A prime number checker tests whether an integer n > 1 has no positive divisors other than 1 and itself. This free online prime number checker returns Yes or No instantly.",
+      "This prime number checker decides whether an integer n is prime: n > 1 and not divisible by any integer from 2 through ⌊√n⌋. Enter a whole number and get an immediate Yes/No—no signup and no install.",
+    whenToUse:
+      "Use it to verify homework claims (“is 97 prime?”), screen IDs, or check small cryptographic examples. For the list of prime factors, open Prime Factors instead.",
     howTo: [
-      "Enter any integer (for example 97).",
-      "Click calculate to see whether it is prime.",
-      "Use related tools for prime factors or a list of primes up to a limit.",
+      "Type any integer (examples: 2, 97, 91, 1_000_003).",
+      "Calculate to see Yes (prime) or No (composite / not eligible).",
+      "If the answer is No and n > 1, try Prime Factors to see a factorization.",
     ],
     formulas: [
-      { label: "Definition", latex: "n\\text{ is prime }\\iff n>1\\text{ and }\\forall d\\in\\{2,\\ldots,\\lfloor\\sqrt{n}\\rfloor\\},\\; n\\bmod d \\neq 0" },
+      {
+        label: "Primality test",
+        latex: "n\\text{ is prime }\\iff n>1\\text{ and }\\forall d\\in\\{2,\\ldots,\\lfloor\\sqrt{n}\\rfloor\\},\\; n\\bmod d \\neq 0",
+      },
     ],
     interpretation: [
-      "Yes means n is prime; No means n is composite (or n < 2).",
-      "2 is the only even prime; every larger even number is composite.",
+      "Yes means every proper divisor search failed—n has only the divisors 1 and n.",
+      "No means either n ≤ 1 or a divisor was found (composite).",
+      "2 is the only even prime; every larger even integer is composite.",
     ],
     tips: [
-      "Negative numbers and 0/1 are not prime.",
-      "For factorization, open the Prime Factors calculator.",
+      "0, 1, and negatives are never prime.",
+      "Trial division up to √n is exact for ordinary integers used in coursework.",
     ],
-    example: "97 → Yes (prime). 91 → No (7 × 13).",
+    example: "97 → Yes (no divisor ≤ 9). 91 → No because 91 = 7 × 13.",
+  },
+
+  "frac-all": {
+    overview:
+      "The fraction calculator adds, subtracts, multiplies, or divides two fractions and returns a simplified result (and mixed number when useful). It works with proper and improper fractions so you can check arithmetic without converting to decimals first.",
+    whenToUse:
+      "Use it for homework with a/b ± c/d, products, or quotients. For only reducing a single fraction, open Simplify Fractions; for decimal↔fraction conversion, use those dedicated tools.",
+    howTo: [
+      "Enter numerator and denominator for each fraction (denominators must be nonzero).",
+      "Choose add, subtract, multiply, or divide.",
+      "Read the simplified improper fraction and the mixed-number form when |result| ≥ 1.",
+    ],
+    formulas: [
+      { label: "Add / subtract", latex: "\\dfrac{a}{b}\\pm\\dfrac{c}{d}=\\dfrac{ad\\pm bc}{bd}" },
+      { label: "Multiply", latex: "\\dfrac{a}{b}\\cdot\\dfrac{c}{d}=\\dfrac{ac}{bd}" },
+      { label: "Divide", latex: "\\dfrac{a}{b}\\div\\dfrac{c}{d}=\\dfrac{a}{b}\\cdot\\dfrac{d}{c}=\\dfrac{ad}{bc}" },
+      { label: "Simplify", latex: "\\dfrac{a}{b}=\\dfrac{a/\\gcd(a,b)}{b/\\gcd(a,b)}" },
+    ],
+    interpretation: [
+      "The unsimplified cross-product form is reduced by dividing numerator and denominator by their GCD.",
+      "Division by a fraction multiplies by its reciprocal—never divide the numerators alone.",
+    ],
+    tips: [
+      "Keep signs on the numerators; a negative denominator is normalized during simplify.",
+      "Cancel common factors before multiplying to keep intermediate values small.",
+    ],
+    example: "1/2 + 1/3 = 5/6. 3/4 ÷ 2/5 = 15/8 = 1 7/8.",
+  },
+
+  square: {
+    overview:
+      "The square calculator returns x² for any real input x—integers, decimals, or negatives. Squaring is multiplying a number by itself; the result is never negative for real x.",
+    whenToUse:
+      "Use it for area of a square side length, variance building blocks, or quick checks of “what is 8.7 squared?” For √x, open the Square Root calculator instead.",
+    howTo: [
+      "Enter the number x (example: 8.7 or −3).",
+      "Calculate to see x² with full decimal precision needed for coursework.",
+      "Pair with Square Root if you need the inverse operation.",
+    ],
+    formulas: [
+      { label: "Square", latex: "x^{2}=x\\cdot x" },
+      { label: "Even power sign", latex: "(-x)^{2}=x^{2}\\ge 0" },
+    ],
+    interpretation: [
+      "Positive and negative bases with the same absolute value share the same square.",
+      "x² = 0 only when x = 0.",
+    ],
+    tips: ["Area units become squared units (m → m²).", "For (a+b)² expand with FOIL—this tool squares a single value."],
+    example: "8.7² = 75.69. (−3)² = 9.",
   },
 
   "standard-deviation": {
@@ -122,27 +192,60 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "one-sample-t": {
-    overview: "One-sample t-test compares a sample mean to a hypothesized value μ₀ when σ is unknown.",
+    overview:
+      "The one-sample t-test asks whether a sample mean differs from a claimed value μ₀ when the population SD σ is unknown and estimated by s. H₀: μ = μ₀. If σ were known from a calibrated process, use the one-sample z-test instead.",
+    whenToUse:
+      "Use for a single group mean against a standard (target fill weight, historical benchmark). For two independent groups, use the two-sample t-test; for before/after pairs, use the paired t-test.",
     howTo: [
-      "Enter data (or summary n, mean, SD) and hypothesized mean μ₀.",
-      "Choose two-sided or one-sided alternative and α.",
-      "Compare p-value to α; optionally report a CI for μ.",
+      "Paste the raw sample (or enter summary n, mean, and SD if your form supports it).",
+      "Set μ₀, the alternative (two-sided, less, or greater), and α (default 0.05).",
+      "Read t, df = n−1, the p-value, and the confidence interval for μ.",
     ],
     formulas: [
       { label: "Test statistic", latex: "t=\\dfrac{\\bar{x}-\\mu_{0}}{s/\\sqrt{n}},\\quad \\mathrm{df}=n-1" },
-      { label: "Two-sided p-value", latex: "p=2\\,P(T_{n-1}\\ge |t|)" },
-      { label: "CI for mean", latex: "\\bar{x}\\pm t_{1-\\alpha/2,n-1}\\,\\dfrac{s}{\\sqrt{n}}" },
+      { label: "Two-sided p-value", latex: "p=2\\,P\\bigl(T_{n-1}\\ge |t|\\bigr)" },
+      { label: "CI for mean", latex: "\\bar{x}\\pm t_{1-\\alpha/2,\\,n-1}\\,\\dfrac{s}{\\sqrt{n}}" },
     ],
     interpretation: [
-      "Reject H₀ if p ≤ α.",
-      "A significant result does not measure practical importance—report effect size and CI.",
+      "Reject H₀ when p ≤ α; otherwise fail to reject—do not claim H₀ is “proven.”",
+      "p is the probability of a result at least this extreme if H₀ were true, not the probability that H₀ is true.",
+      "Report the CI so readers see the range of plausible means, not only a yes/no decision.",
     ],
-    tips: ["Assumes approximately normal data or large n (CLT).", "Independence of observations is critical."],
-    example: "H₀: μ = 100 vs H₁: μ ≠ 100 with n=25, x̄=104, s=10 → t=2.0, df=24.",
+    tips: [
+      "Assumes independent observations and an approximately normal mean (fine for n ≥ 30 or roughly normal data).",
+      "Outliers inflate s and can hide a real shift—plot the sample first.",
+    ],
+    example:
+      "H₀: μ = 100 vs two-sided H₁ with n = 25, x̄ = 104, s = 10. SE = 2, t = 2.00, df = 24. Two-sided p ≈ 0.056; 95% CI ≈ 99.9 to 108.1. At α = 0.05 you would not reject H₀, but the interval still shows uncertainty around 104.",
+  },
+
+  "one-sample-z": {
+    overview:
+      "The one-sample z-test compares a sample mean to μ₀ when the population SD σ is known. It uses the standard normal reference distribution instead of Student’s t.",
+    whenToUse:
+      "Use only when σ is known from a long process history or specification. If you estimate σ from the same sample, use the one-sample t-test.",
+    howTo: [
+      "Enter the data (or n and mean), μ₀, and the known σ > 0.",
+      "Choose the alternative and α.",
+      "Read z, the p-value, and the z-based confidence interval.",
+    ],
+    formulas: [
+      { label: "Test statistic", latex: "z=\\dfrac{\\bar{x}-\\mu_{0}}{\\sigma/\\sqrt{n}}" },
+      { label: "Two-sided p-value", latex: "p=2\\bigl(1-\\Phi(|z|)\\bigr)" },
+      { label: "CI for mean", latex: "\\bar{x}\\pm z_{1-\\alpha/2}\\,\\sigma/\\sqrt{n}" },
+    ],
+    interpretation: [
+      "Same decision rule as the t-test: compare p with α.",
+      "With known σ the critical values come from N(0,1), not t_{n−1}.",
+    ],
+    tips: ["Never reuse the sample SD as if it were σ.", "For unknown σ, switch to the t-test page."],
+    example:
+      "σ = 10, n = 25, x̄ = 104, μ₀ = 100 → z = 2.00, two-sided p = 0.0455, 95% CI = 100.08 to 107.92.",
   },
 
   "two-sample-t": {
-    overview: "Two-sample (independent) t-test compares means of two groups.",
+    overview:
+      "The two-sample (independent) t-test compares means of two groups with a t reference distribution. Choose Welch when variances differ; use pooled t only when equal variance is plausible.",
     howTo: [
       "Enter group A and group B data (or summaries).",
       "Choose equal-variance (pooled) or Welch (unequal variances).",
@@ -228,7 +331,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   correlation: {
-    overview: "Pearson correlation measures linear association between two numeric variables.",
+    overview:
+      "Pearson correlation measures linear association between two numeric variables on a scale from −1 to 1. It is not causation—always scatterplot the pairs and watch for outliers that can dominate r.",
     howTo: ["Enter paired x and y values.", "Read r, optional t-test of H₀: ρ=0, and scatter context."],
     formulas: [
       {
@@ -258,7 +362,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   kendall: {
-    overview: "Kendall’s τ counts concordant vs discordant pairs among observations.",
+    overview:
+      "Kendall’s τ measures ordinal association by counting concordant vs discordant pairs. It is often smaller in magnitude than Spearman ρ on the same data and handles ties with τ-b/τ-c variants.",
     howTo: ["Enter paired data.", "Read τ and optional p-value."],
     formulas: [
       {
@@ -339,18 +444,33 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "normal-distribution": {
-    overview: "Normal (Gaussian) calculator for PDF, CDF, and quantiles of N(μ, σ²).",
-    howTo: ["Enter μ and σ > 0.", "Choose x for CDF/PDF or a probability for the quantile."],
+    overview:
+      "The normal distribution calculator evaluates the PDF, CDF, and quantiles of a Normal(μ, σ²) random variable. Enter the mean and a positive SD, then either an x value (density / left-tail probability) or a probability (quantile).",
+    whenToUse:
+      "Use for continuous bell-shaped models, z-score problems, and grading or process limits under normality. For Student’s t with unknown σ, open the t distribution calculator.",
+    howTo: [
+      "Enter μ and σ > 0 (σ = 1, μ = 0 recovers the standard normal).",
+      "Provide x to read f(x) and P(X ≤ x), or provide a probability to invert the CDF.",
+      "Standardize with z = (x − μ)/σ when comparing to a printed z-table.",
+    ],
     formulas: [
       {
         label: "PDF",
         latex: "f(x)=\\dfrac{1}{\\sigma\\sqrt{2\\pi}}\\exp\\!\\left(-\\dfrac{(x-\\mu)^{2}}{2\\sigma^{2}}\\right)",
       },
       { label: "Standardization", latex: "Z=\\dfrac{X-\\mu}{\\sigma}\\sim N(0,1)" },
-      { label: "68–95–99.7 rule", latex: "P(|X-\\mu|<k\\sigma)\\approx 0.68,0.95,0.997\\;(k=1,2,3)" },
+      { label: "CDF", latex: "P(X\\le x)=\\Phi\\!\\left(\\dfrac{x-\\mu}{\\sigma}\\right)" },
+      { label: "68–95–99.7 rule", latex: "P(|X-\\mu|<k\\sigma)\\approx 0.68,0.95,0.997\\ (k=1,2,3)" },
     ],
-    interpretation: ["The CDF Φ((x−μ)/σ) is P(X ≤ x)."],
-    tips: ["σ must be positive.", "Many z-tables are for the standard normal only."],
+    interpretation: [
+      "The CDF value is a left-tail probability, not a density.",
+      "About 95% of probability mass lies within roughly 2σ of μ under normality.",
+    ],
+    tips: [
+      "Reject σ ≤ 0—the calculator needs a positive scale.",
+      "Heavy tails or strong skew mean a normal model may be a poor fit; check a QQ plot.",
+    ],
+    example: "μ = 100, σ = 15, x = 130 → z = 2, Φ(2) ≈ 0.9772 so about 97.7% of values are ≤ 130.",
   },
 
   binomial: {
@@ -479,7 +599,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "bonferroni": {
-    overview: "Bonferroni adjustment controls family-wise error by tightening the per-test α.",
+    overview:
+      "Bonferroni adjustment controls family-wise error by tightening the per-test α to α/m (or reporting adjusted p = min(1, m·p)). It is conservative when many tests are correlated.",
     howTo: ["Enter raw p-values and the number of comparisons m.", "Compare each p to α/m or report adjusted p = min(1, m·p)."],
     formulas: [
       { label: "Adjusted α", latex: "\\alpha'=\\dfrac{\\alpha}{m}" },
@@ -536,7 +657,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "roc-auc": {
-    overview: "ROC curves plot TPR vs FPR across thresholds; AUC summarizes discrimination.",
+    overview:
+      "An ROC curve plots true-positive rate against false-positive rate across score thresholds. AUC summarizes how well a continuous score ranks positives above negatives (0.5 = chance, 1 = perfect).",
     howTo: ["Enter scores and binary labels.", "Read AUC and optional operating points."],
     formulas: [
       {
@@ -574,7 +696,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   moderator: {
-    overview: "Moderation (interaction) tests whether the X→Y effect depends on W.",
+    overview:
+      "Moderation (interaction) tests whether the effect of X on Y depends on a third variable W. The key term is the X·W product in a regression of Y on X, W, and X·W.",
     howTo: ["Enter X, W, Y.", "Fit Y ~ X + W + X·W and inspect the interaction term."],
     formulas: [
       { label: "Interaction model", latex: "Y=\\beta_{0}+\\beta_{1}X+\\beta_{2}W+\\beta_{3}(XW)+\\varepsilon" },
@@ -600,7 +723,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   tost: {
-    overview: "TOST (two one-sided tests) assesses equivalence within pre-specified bounds ±Δ.",
+    overview:
+      "TOST (two one-sided tests) asks whether an effect lies inside pre-specified equivalence bounds ±Δ rather than merely testing difference from zero. Equivalence requires rejecting both one-sided nulls.",
     howTo: ["Enter data and equivalence margins.", "Reject both one-sided nulls to claim equivalence."],
     formulas: [
       {
@@ -660,7 +784,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "percent-change": {
-    overview: "Percent change measures relative increase or decrease from a starting value.",
+    overview:
+      "Percent change measures relative increase or decrease from a starting value: (new − old)/|old| × 100%. It is not percent difference, which uses the average of the two magnitudes.",
     howTo: ["Enter old and new values.", "Read percent change and absolute difference."],
     formulas: [
       {
@@ -700,7 +825,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   bmi: {
-    overview: "Body Mass Index relates mass and height as a simple screening index.",
+    overview:
+      "Body Mass Index (BMI) is a screening index of mass relative to height (kg/m² or the customary lb/in formula). Category labels are educational only—not a clinical diagnosis.",
     howTo: ["Enter weight and height in consistent units.", "Read BMI and category labels."],
     formulas: [
       { label: "Metric BMI", latex: "\\mathrm{BMI}=\\dfrac{\\mathrm{kg}}{\\mathrm{m}^{2}}" },
@@ -932,7 +1058,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "area-circle": {
-    overview: "Area and circumference of a circle from radius or diameter.",
+    overview:
+      "Circle calculators return area πr² and circumference 2πr from radius or diameter. Keep length units consistent; area is in square units of that length.",
     howTo: ["Enter radius (or diameter).", "Read area and circumference."],
     formulas: [
       { label: "Area", latex: "A=\\pi r^{2}" },
@@ -943,7 +1070,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "volume-sphere": {
-    overview: "Volume and surface area of a sphere.",
+    overview:
+      "Sphere calculators return volume (4/3)πr³ and surface area 4πr² from the radius. Confirm you entered radius, not diameter, before trusting the result.",
     howTo: ["Enter radius.", "Read V and A."],
     formulas: [
       { label: "Volume", latex: "V=\\dfrac{4}{3}\\pi r^{3}" },
@@ -987,7 +1115,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-cone": {
-    overview: "Volume and surface measures for a right circular cone from radius and height.",
+    overview:
+      "A right circular cone has volume (1/3)πr²h using perpendicular height—not slant height along the side. Surface outputs may separate lateral and total area.",
     howTo: ["Enter radius r and perpendicular height h.", "Read volume and surface outputs shown."],
     formulas: [
       { label: "Volume", latex: "V=\\dfrac{1}{3}\\pi r^{2} h", note: "h is vertical height, not slant height." },
@@ -999,7 +1128,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-cylinder": {
-    overview: "Volume and surface area of a right circular cylinder.",
+    overview:
+      "A right circular cylinder has volume πr²h and total surface 2πrh + 2πr². Enter radius and perpendicular height in the same length unit.",
     howTo: ["Enter radius and height.", "Read volume and surface area."],
     formulas: [
       { label: "Volume", latex: "V=\\pi r^{2} h" },
@@ -1020,7 +1150,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-hemisphere": {
-    overview: "Volume and surface areas of a hemisphere from radius.",
+    overview:
+      "Hemisphere calculators return volume (2/3)πr³ plus curved and total surface areas from radius r. Total surface usually includes the circular base.",
     howTo: ["Enter radius r.", "Read volume, curved surface, and total surface."],
     formulas: [
       { label: "Volume", latex: "V=\\dfrac{2}{3}\\pi r^{3}" },
@@ -1031,7 +1162,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-cube": {
-    overview: "Volume, surface area, and space diagonal of a cube from side length.",
+    overview:
+      "A cube with side s has volume s³, surface area 6s², and space diagonal s√3. Enter one side length in any consistent unit.",
     howTo: ["Enter side length s.", "Read volume, surface, and diagonal."],
     formulas: [
       { label: "Volume", latex: "V=s^{3}" },
@@ -1041,7 +1173,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-box": {
-    overview: "Volume and surface area of a rectangular box (rectangular prism).",
+    overview:
+      "A rectangular prism (box) has volume ℓwh and surface area 2(ℓw+ℓh+wh). Enter length, width, and height in one unit system.",
     howTo: ["Enter length, width, and height.", "Read volume and surface area."],
     formulas: [
       { label: "Volume", latex: "V=lwh" },
@@ -1061,7 +1194,8 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-distance-2d": {
-    overview: "Euclidean distance between two points in the plane.",
+    overview:
+      "Euclidean distance between two plane points is √((x₂−x₁)²+(y₂−y₁)²). Use the same scale on both axes before interpreting the length.",
     howTo: ["Enter (x₁, y₁) and (x₂, y₂).", "Read the distance."],
     formulas: [
       { label: "Distance", latex: "d=\\sqrt{(x_2-x_1)^{2}+(y_2-y_1)^{2}}" },

@@ -380,21 +380,34 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       if (finalWeight <= 0 || finalWeight >= 100) throw new Error("Final weight must be between 0 and 100.");
       const remaining = 100 - finalWeight;
       const need = (desired * 100 - current * remaining) / finalWeight;
-      return ok(
-        [
-          { label: "Current grade", value: fmt(current) },
-          { label: "Desired course grade", value: fmt(desired) },
-          { label: "Final exam weight", value: `${fmt(finalWeight)}%` },
-          { label: "Needed on final", value: fmt(need) },
-          { label: "Needed letter", value: letterGrade(need) },
-        ],
-        [
-          {
-            title: "Solve for final",
-            detail: `needed = (desired×100 − current×(100−w)) / w = ${fmt(need)}`,
-          },
-        ],
-      );
+      const reachable = need >= 0 && need <= 100;
+      const fields: { label: string; value: string | number }[] = [
+        { label: "Current grade", value: fmt(current) },
+        { label: "Desired course grade", value: fmt(desired) },
+        { label: "Final exam weight", value: `${fmt(finalWeight)}%` },
+        { label: "Needed on final", value: `${fmt(need)}%` },
+      ];
+      if (reachable) {
+        fields.push({ label: "Needed letter", value: letterGrade(need) });
+      } else if (need > 100) {
+        fields.push({
+          label: "Warning",
+          value: `Unreachable — need ${fmt(need)}% on the final (above 100%)`,
+        });
+      } else {
+        fields.push({
+          label: "Note",
+          value: `Already above target — even 0% on the final keeps you at/above desired (need ${fmt(need)}%)`,
+        });
+      }
+      return ok(fields, [
+        {
+          title: "Solve for final",
+          detail: `needed = (desired×100 − current×(100−w)) / w = ${fmt(need)}%${
+            reachable ? "" : " (outside 0–100%)"
+          }`,
+        },
+      ]);
     }
 
     case "gpa": {

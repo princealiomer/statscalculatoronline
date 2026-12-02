@@ -61,14 +61,12 @@ function kendallTau(x: number[], y: number[]) {
 }
 
 function pointBiserial(binary: number[], continuous: number[]) {
-  const g0 = continuous.filter((_, i) => binary[i] === 0);
-  const g1 = continuous.filter((_, i) => binary[i] === 1);
-  if (!g0.length || !g1.length) throw new Error("Binary variable must include both 0 and 1.");
-  const p = g1.length / continuous.length;
-  const q = 1 - p;
-  const s = stdev(continuous, true);
-  if (s === 0) return 0;
-  return ((mean(g1) - mean(g0)) / s) * Math.sqrt(p * q);
+  const uniq = new Set(binary);
+  if (![...uniq].every((v) => v === 0 || v === 1) || uniq.size < 2) {
+    throw new Error("Binary column must be 0/1 with both levels present.");
+  }
+  // Point-biserial r equals Pearson correlation of the dichotomous and continuous variables.
+  return pearson(binary, continuous);
 }
 
 function euclid(a: number[], b: number[]) {

@@ -100,6 +100,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/methodology" className="hover:text-background">
+                  Methodology
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact" className="hover:text-background">
                   Contact
                 </Link>

@@ -80,10 +80,12 @@ export function buildPageMetadata({
   const d = seoDescription(description);
   const url = path.startsWith("http") ? path : path;
 
+  // keywords intentionally omitted from HTML meta (ignored by Google; can look like stuffing)
+  void keywords;
+
   return {
     title: { absolute: t },
     description: d,
-    keywords: keywords?.length ? keywords : undefined,
     alternates: { canonical: url },
     robots: noIndex
       ? { index: false, follow: true }

@@ -153,20 +153,42 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
 
     case "storage-convert": {
       const value = num(input, "value", 1);
-      const from = (input.from ?? "GB").toUpperCase();
+      const rawFrom = (input.from ?? "GiB").toUpperCase();
+      // IEC binary units (1024). Accept legacy KB/MB/GB aliases as KiB/MiB/GiB.
+      const aliases: Record<string, string> = {
+        B: "B",
+        KB: "KiB",
+        KIB: "KiB",
+        MB: "MiB",
+        MIB: "MiB",
+        GB: "GiB",
+        GIB: "GiB",
+        TB: "TiB",
+        TIB: "TiB",
+        PB: "PiB",
+        PIB: "PiB",
+      };
+      const from = aliases[rawFrom];
       const toBytes: Record<string, number> = {
         B: 1,
-        KB: 1024,
-        MB: 1024 ** 2,
-        GB: 1024 ** 3,
-        TB: 1024 ** 4,
-        PB: 1024 ** 5,
+        KiB: 1024,
+        MiB: 1024 ** 2,
+        GiB: 1024 ** 3,
+        TiB: 1024 ** 4,
+        PiB: 1024 ** 5,
       };
-      if (!(from in toBytes)) throw new Error("Supported: B, KB, MB, GB, TB, PB");
+      if (!from || !(from in toBytes)) {
+        throw new Error("Supported: B, KiB, MiB, GiB, TiB, PiB (KB/MB/GB aliases map to binary)");
+      }
       const bytes = value * toBytes[from];
       return ok(
         Object.entries(toBytes).map(([u, f]) => ({ label: u, value: fmt(bytes / f) })),
-        [{ title: "Computer storage", detail: `Binary (1024) units from ${from}` }],
+        [
+          {
+            title: "Computer storage (IEC binary)",
+            detail: `1024-based units from ${from} (not SI decimal 1000)`,
+          },
+        ],
       );
     }
 

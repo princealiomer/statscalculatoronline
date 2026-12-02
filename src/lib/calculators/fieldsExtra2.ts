@@ -147,7 +147,10 @@ export function fieldsExtra2(engine: string): FieldDef[] | null {
         ], "yes"),
       ];
     case "odds-convert":
-      return [n("a", "Odds for", "5"), n("b", "Odds against", "2")];
+      return [
+        n("a", "Fractional numerator (profit)", "5"),
+        n("b", "Fractional denominator (stake)", "2"),
+      ];
     case "batting-avg":
       return [n("hits", "Hits", "120"), n("ab", "At-bats", "400")];
     case "era-calc":

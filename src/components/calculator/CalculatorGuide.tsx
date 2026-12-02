@@ -15,18 +15,27 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 
-function SectionNav({ tool }: { tool: string }) {
+function SectionNav({
+  tool,
+  hasFormulas,
+  hasReferences,
+}: {
+  tool: string;
+  hasFormulas: boolean;
+  hasReferences: boolean;
+}) {
   const items = [
     { href: "#what-is", label: "1. What is it?" },
     { href: "#why", label: "2. Why it matters" },
     { href: "#how-used", label: "3. How it’s used" },
-    { href: "#formula", label: "4. Formula" },
+    ...(hasFormulas ? [{ href: "#formula", label: "4. Formula" }] : []),
     { href: "#results-guide", label: "5. Results" },
     { href: "#workflow", label: "6. How to act" },
     { href: "#ui-tips", label: "UI tips" },
-    { href: "#faq", label: "Troubleshooting" },
+    { href: "#faq", label: "FAQ" },
     { href: "#benchmarks", label: "Contexts" },
     { href: "#integrations", label: "Related tools" },
+    ...(hasReferences ? [{ href: "#references", label: "References" }] : []),
   ];
   return (
     <nav aria-label={`${tool} guide sections`} className="flex flex-wrap gap-2">
@@ -49,6 +58,8 @@ function SectionNav({ tool }: { tool: string }) {
 export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
   const o = getCalculatorOutline(calculator);
   const tool = o.toolName;
+  const hasFormulas = o.formula.formulas.length > 0;
+  const hasReferences = (o.references?.length ?? 0) > 0;
 
   return (
     <section
@@ -68,7 +79,15 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
           A practical guide for the free {tool} calculator: what it computes, when to use it, the
           formula, how to enter inputs, and how to avoid common mistakes.
         </p>
-        <SectionNav tool={tool} />
+        <SectionNav tool={tool} hasFormulas={hasFormulas} hasReferences={hasReferences} />
+        <p className="text-xs text-muted-foreground">
+          Reviewed by {siteConfig.editor} ·{" "}
+          {o.reviewedAt ? `Content review ${o.reviewedAt}` : `Site update ${siteConfig.contentUpdated}`}
+          {" · "}
+          <Link href="/methodology" className="underline underline-offset-2 hover:text-foreground">
+            Methodology
+          </Link>
+        </p>
       </header>
 
       <section id="what-is" className="flex scroll-mt-24 flex-col gap-4">
@@ -153,10 +172,10 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
 
       <section id="formula" className="flex scroll-mt-24 flex-col gap-4">
         <h3 className="font-display text-xl text-foreground sm:text-2xl">
-          4. What Is the Formula? (The Mechanics Behind {tool})
+          {hasFormulas ? `4. Formula for ${tool}` : `4. Method for ${tool}`}
         </h3>
         <p className="text-sm text-muted-foreground">{o.formula.intro}</p>
-        {o.formula.formulas.length > 0 && (
+        {hasFormulas ? (
           <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             {o.formula.formulas.map((f) => (
               <li key={f.label + f.latex}>
@@ -177,27 +196,28 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
               </li>
             ))}
           </ul>
-        )}
-        <div className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold text-foreground">Variable breakdown</h4>
-          <ul className="list-disc pl-5 text-sm text-muted-foreground">
-            {o.formula.variableBreakdown.map((v) => (
-              <li key={v}>{v}</li>
-            ))}
-          </ul>
-        </div>
+        ) : null}
+        {hasFormulas ? (
+          <div className="flex flex-col gap-2">
+            <h4 className="text-sm font-semibold text-foreground">Variable breakdown</h4>
+            <ul className="list-disc pl-5 text-sm text-muted-foreground">
+              {o.formula.variableBreakdown.map((v) => (
+                <li key={v}>{v}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Sample calculation</CardTitle>
+            <CardTitle className="text-sm">Worked example</CardTitle>
             <CardDescription className="text-sm leading-relaxed">
               {o.formula.sampleCalculation}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Tip: use the live calculator above as your interactive mini-worksheet—enter your own
-              numbers to regenerate the result instantly.
-            </p>
+            <Button variant="outline" size="sm" render={<a href="#calculator" />} nativeButton={false}>
+              Try this example in the calculator
+            </Button>
           </CardContent>
         </Card>
       </section>
@@ -348,6 +368,48 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
           ))}
         </ul>
       </section>
+
+      {hasReferences ? (
+        <section id="references" className="flex scroll-mt-24 flex-col gap-3">
+          <h3 className="font-display text-xl text-foreground sm:text-2xl">
+            References
+          </h3>
+          <ol className="list-decimal pl-5 text-sm leading-relaxed text-muted-foreground">
+            {o.references!.map((r) => (
+              <li key={r.title}>
+                {r.url ? (
+                  <a
+                    href={r.url}
+                    className="underline underline-offset-2 hover:text-foreground"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {r.title}
+                  </a>
+                ) : (
+                  r.title
+                )}
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-muted-foreground">
+            Author/editor: {siteConfig.editor}. Methods checked against open references and, where
+            noted, scipy.stats. See the{" "}
+            <Link href="/methodology" className="underline underline-offset-2 hover:text-foreground">
+              methodology page
+            </Link>
+            .
+          </p>
+        </section>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Editor: {siteConfig.editor}.{" "}
+          <Link href="/methodology" className="underline underline-offset-2 hover:text-foreground">
+            How we verify calculators
+          </Link>
+          .
+        </p>
+      )}
     </section>
   );
 }

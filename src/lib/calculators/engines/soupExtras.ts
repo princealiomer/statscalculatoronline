@@ -40,19 +40,48 @@ const ATOMIC: Record<string, number> = {
   Pb: 207.2,
 };
 
-function parseFormula(formula: string) {
-  const re = /([A-Z][a-z]?)(\d*)/g;
-  let m: RegExpExecArray | null;
-  const counts = new Map<string, number>();
+/** Parse formulas with optional parentheses, e.g. Ca(OH)2 → Ca:1 O:2 H:2 */
+function parseFormula(formula: string, multiplier = 1, counts = new Map<string, number>()): Map<string, number> {
+  let i = 0;
   let matched = false;
-  while ((m = re.exec(formula))) {
-    matched = true;
-    const el = m[1];
-    const n = m[2] ? Number(m[2]) : 1;
+  while (i < formula.length) {
+    if (formula[i] === "(") {
+      let depth = 1;
+      let j = i + 1;
+      while (j < formula.length && depth > 0) {
+        if (formula[j] === "(") depth++;
+        else if (formula[j] === ")") depth--;
+        j++;
+      }
+      if (depth !== 0) throw new Error("Unbalanced parentheses in formula.");
+      const inner = formula.slice(i + 1, j - 1);
+      let k = j;
+      let multStr = "";
+      while (k < formula.length && /\d/.test(formula[k])) {
+        multStr += formula[k];
+        k++;
+      }
+      const mult = multStr ? Number(multStr) : 1;
+      parseFormula(inner, multiplier * mult, counts);
+      matched = true;
+      i = k;
+      continue;
+    }
+    const elMatch = formula.slice(i).match(/^([A-Z][a-z]?)/);
+    if (!elMatch) throw new Error(`Unexpected character in formula near “${formula.slice(i)}”.`);
+    const el = elMatch[1];
+    i += el.length;
+    let nStr = "";
+    while (i < formula.length && /\d/.test(formula[i])) {
+      nStr += formula[i];
+      i++;
+    }
+    const n = (nStr ? Number(nStr) : 1) * multiplier;
     if (!(el in ATOMIC)) throw new Error(`Unknown element: ${el}`);
     counts.set(el, (counts.get(el) ?? 0) + n);
+    matched = true;
   }
-  if (!matched) throw new Error("Enter a formula like H2O or C6H12O6.");
+  if (!matched) throw new Error("Enter a formula like H2O, C6H12O6, or Ca(OH)2.");
   return counts;
 }
 
@@ -230,17 +259,24 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     }
 
     case "odds-convert": {
+      // Fractional betting odds a/b (e.g. 5/2): profit a on stake b.
       const a = num(input, "a", 5);
       const b = num(input, "b", 2);
-      if (a + b === 0) throw new Error("Invalid odds.");
-      const p = a / (a + b);
+      if (a < 0 || b <= 0) throw new Error("Enter fractional odds a/b with b > 0.");
+      const implied = b / (a + b);
+      const decimal = (a + b) / b;
       return ok(
         [
-          { label: "Odds", value: `${fmt(a)}:${fmt(b)}` },
-          { label: "Implied probability", value: `${fmt(p * 100)}%` },
-          { label: "Decimal odds", value: fmt((a + b) / a) },
+          { label: "Fractional odds", value: `${fmt(a)}/${fmt(b)}` },
+          { label: "Implied probability", value: `${fmt(implied * 100)}%` },
+          { label: "Decimal odds", value: fmt(decimal) },
         ],
-        [{ title: "Odds", detail: `P = a/(a+b)` }],
+        [
+          {
+            title: "Fractional odds",
+            detail: `Implied P = b/(a+b); decimal = 1 + a/b = ${fmt(decimal)}`,
+          },
+        ],
       );
     }
 

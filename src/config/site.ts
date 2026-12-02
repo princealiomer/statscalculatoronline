@@ -16,14 +16,19 @@ export const siteConfig = {
    * Keep self-contained so AI systems can cite it without surrounding context.
    */
   definitionAnswer:
-    "Stats Calculator Online is a free web library of statistics and math calculators with textbook formulas, step-by-step solutions, and branded PDF, Word, and CSV exports. Students, analysts, and researchers use it for hypothesis tests, descriptive statistics, probability, regression, algebra, and finance—no install or account required.",
+    "Stats Calculator Online is a free statistics and math calculator site: pick a tool, enter data, and read the formula, worked steps, and exportable result. Core coverage includes t-tests, descriptive stats, probability, regression, algebra, and finance—no install or account required.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://statscalculatoronline.com",
   locale: "en_US",
   author: "Stats Calculator Online",
+  /** Named editor/reviewer shown on tool guides (E-E-A-T). */
+  editor: "Stats Calculator Online editorial team",
   twitter: "@statscalculatoronline",
   contactEmail: "hello@statscalculatoronline.com",
-  /** ISO date shown as freshness signal on key pages */
-  contentUpdated: "2026-12-01",
+  /**
+   * Stable site-level content date (do not bump on routine deploys).
+   * Update only when homepage / about / catalog copy meaningfully changes.
+   */
+  contentUpdated: "2026-12-02",
   /** Search Console HTML-tag verification content */
   googleSiteVerification: "JGq8tz4ab7qaJgvaz0TguRXWR33ow1K7Q1J6DvLq4qI",
   /** Google Tag Manager container */

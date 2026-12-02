@@ -1,5 +1,5 @@
 import jStat from "jstat";
-import { mean, stdev, variance } from "./descriptive";
+import { mean, median, stdev, variance } from "./descriptive";
 
 export type Alternative = "two-sided" | "less" | "greater";
 
@@ -110,9 +110,10 @@ export function twoSampleT(
     t = (m1 - m2) / se;
   } else {
     se = Math.sqrt(s1 ** 2 / n1 + s2 ** 2 / n2);
+    // Welch–Satterthwaite df: both terms use (n − 1), not (n₂ − 2).
     const num = (s1 ** 2 / n1 + s2 ** 2 / n2) ** 2;
     const den =
-      (s1 ** 2 / n1) ** 2 / (n1 - 1) + (s2 ** 2 / n2) ** 2 / (n2 - 2);
+      (s1 ** 2 / n1) ** 2 / (n1 - 1) + (s2 ** 2 / n2) ** 2 / (n2 - 1);
     df = num / den;
     t = (m1 - m2) / se;
   }
@@ -181,6 +182,33 @@ export function oneWayAnova(groups: number[][]) {
   return { k, N, means, grand, ssb, ssw, dfb, dfw, msb, msw, F, p };
 }
 
+/** Welch one-way ANOVA (unequal variances). */
+export function welchAnova(groups: number[][]) {
+  const k = groups.length;
+  if (k < 2) throw new Error("Welch ANOVA needs 2+ groups.");
+  const ns = groups.map((g) => g.length);
+  const means = groups.map(mean);
+  const vars = groups.map((g) => variance(g, true));
+  for (let i = 0; i < k; i++) {
+    if (ns[i] < 2) throw new Error("Each group needs at least 2 observations for Welch ANOVA.");
+    if (vars[i] <= 0) throw new Error("Welch ANOVA needs positive within-group variance.");
+  }
+  const weights = ns.map((n, i) => n / vars[i]);
+  const W = weights.reduce((a, b) => a + b, 0);
+  const grand = weights.reduce((s, w, i) => s + w * means[i], 0) / W;
+  const numerator = weights.reduce((s, w, i) => s + w * (means[i] - grand) ** 2, 0) / (k - 1);
+  let lambda = 0;
+  for (let i = 0; i < k; i++) {
+    lambda += (1 - weights[i] / W) ** 2 / (ns[i] - 1);
+  }
+  const denomAdj = 1 + (2 * (k - 2) * lambda) / (k * k - 1);
+  const F = numerator / denomAdj;
+  const df1 = k - 1;
+  const df2 = (k * k - 1) / (3 * lambda);
+  const p = 1 - jStat.centralF.cdf(F, df1, df2);
+  return { k, ns, means, vars, weights, F, df1, df2, p, grand };
+}
+
 export function oneProportionZ(
   successes: number,
   n: number,
@@ -193,6 +221,41 @@ export function oneProportionZ(
   const z = (phat - p0) / se;
   const p = pFromZ(z, alt);
   return { phat, se, z, p, alpha, reject: p < alpha, n, successes };
+}
+
+/** Exact binomial test (Clopper–style two-sided via likelihood / density method). */
+export function binomialTest(
+  successes: number,
+  n: number,
+  p0: number,
+  alt: Alternative = "two-sided",
+  alpha = 0.05,
+) {
+  if (!Number.isFinite(successes) || !Number.isFinite(n) || !Number.isFinite(p0)) {
+    throw new Error("Provide successes, n, and p0.");
+  }
+  if (n <= 0 || !Number.isInteger(n)) throw new Error("n must be a positive integer.");
+  if (successes < 0 || successes > n || !Number.isInteger(successes)) {
+    throw new Error("successes must be an integer between 0 and n.");
+  }
+  if (p0 < 0 || p0 > 1) throw new Error("p0 must be between 0 and 1.");
+
+  const phat = successes / n;
+  let p: number;
+  if (alt === "greater") {
+    p = 1 - jStat.binomial.cdf(successes - 1, n, p0);
+  } else if (alt === "less") {
+    p = jStat.binomial.cdf(successes, n, p0);
+  } else {
+    const pObs = jStat.binomial.pdf(successes, n, p0);
+    let sum = 0;
+    for (let i = 0; i <= n; i++) {
+      const pi = jStat.binomial.pdf(i, n, p0);
+      if (pi <= pObs + 1e-15) sum += pi;
+    }
+    p = Math.min(1, sum);
+  }
+  return { phat, p, alpha, reject: p < alpha, n, successes, method: "exact" as const };
 }
 
 export function twoProportionZ(
@@ -291,7 +354,48 @@ export function fishersExact(a: number, b: number, c: number, d: number) {
   return { p, oddsRatio: (a * d) / (b * c || 1) };
 }
 
-export function mannWhitney(a: number[], b: number[]) {
+/** Exact null distribution of Mann–Whitney U1 via rank-combination enumeration. */
+function mannWhitneyExactP(n1: number, n2: number, U: number, alt: Alternative): number {
+  const N = n1 + n2;
+  const counts = new Map<number, number>();
+  function rec(start: number, left: number, rankSum: number) {
+    if (left === 0) {
+      const u = rankSum - (n1 * (n1 + 1)) / 2;
+      counts.set(u, (counts.get(u) ?? 0) + 1);
+      return;
+    }
+    for (let r = start; r <= N - left + 1; r++) {
+      rec(r + 1, left - 1, rankSum + r);
+    }
+  }
+  rec(1, n1, 0);
+  let total = 0;
+  let left = 0;
+  let right = 0;
+  let atOrBelow = 0;
+  const Umax = n1 * n2;
+  for (const [u, c] of counts) {
+    total += c;
+    if (u <= U) atOrBelow += c;
+    if (u <= U) left += c;
+    if (u >= Umax - U) right += c;
+  }
+  if (total === 0) return NaN;
+  if (alt === "less") return atOrBelow / total;
+  if (alt === "greater") {
+    let atOrAbove = 0;
+    for (const [u, c] of counts) if (u >= U) atOrAbove += c;
+    return atOrAbove / total;
+  }
+  // Two-sided on min(U1, U2): both tails as extreme as observed U
+  return Math.min(1, (left + right) / total);
+}
+
+export function mannWhitney(
+  a: number[],
+  b: number[],
+  alt: Alternative = "two-sided",
+) {
   const n1 = a.length;
   const n2 = b.length;
   const combined = [
@@ -301,9 +405,11 @@ export function mannWhitney(a: number[], b: number[]) {
   // average ranks for ties
   const ranks = new Array(combined.length);
   let i = 0;
+  let hasTies = false;
   while (i < combined.length) {
     let j = i;
     while (j < combined.length && combined[j].v === combined[i].v) j++;
+    if (j - i > 1) hasTies = true;
     const avg = (i + 1 + j) / 2;
     for (let k = i; k < j; k++) ranks[k] = avg;
     i = j;
@@ -318,8 +424,31 @@ export function mannWhitney(a: number[], b: number[]) {
   const mu = (n1 * n2) / 2;
   const sigma = Math.sqrt((n1 * n2 * (n1 + n2 + 1)) / 12);
   const z = (U - mu) / sigma;
-  const p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
-  return { U, U1, U2, z, p, R1 };
+
+  const useExact = !hasTies && n1 <= 20 && n2 <= 20 && n1 * n2 <= 400;
+  let p: number;
+  if (useExact) {
+    // Exact tables are on U1; two-sided uses tails of min(U1, U2).
+    p =
+      alt === "two-sided"
+        ? mannWhitneyExactP(n1, n2, U, "two-sided")
+        : mannWhitneyExactP(n1, n2, U1, alt);
+  } else if (alt === "two-sided") {
+    p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
+  } else if (alt === "less") {
+    p = jStat.normal.cdf((U1 - mu) / sigma, 0, 1);
+  } else {
+    p = 1 - jStat.normal.cdf((U1 - mu) / sigma, 0, 1);
+  }
+  return {
+    U,
+    U1,
+    U2,
+    z,
+    p,
+    R1,
+    method: useExact ? ("exact" as const) : ("asymptotic" as const),
+  };
 }
 
 export function wilcoxonSignedRank(x: number[], y?: number[]) {
@@ -402,15 +531,424 @@ export function grubbsOutliers(data: number[], alpha = 0.05) {
 }
 
 export function shapiroWilkApprox(data: number[]) {
-  // Simplified normality diagnostic using skewness/kurtosis (Jarque–Bera)
+  // Jarque–Bera using population (1/n) moments — matches common textbook/scipy defaults.
   const n = data.length;
   const m = mean(data);
-  const s = stdev(data, true);
+  const s2 = data.reduce((a, x) => a + (x - m) ** 2, 0) / n;
+  const s = Math.sqrt(s2);
+  if (s === 0) return { JB: 0, p: 1, skewness: 0, kurtosis: 0, n };
   const m3 = data.reduce((a, x) => a + ((x - m) / s) ** 3, 0) / n;
   const m4 = data.reduce((a, x) => a + ((x - m) / s) ** 4, 0) / n;
   const JB = (n / 6) * (m3 ** 2 + ((m4 - 3) ** 2) / 4);
   const p = 1 - jStat.chisquare.cdf(JB, 2);
   return { JB, p, skewness: m3, kurtosis: m4 - 3, n };
+}
+
+/** Levene / Brown–Forsythe (median center) test via one-way ANOVA on |x − center|. */
+export function leveneTest(groups: number[][], useMedianCenter = true) {
+  const zGroups = groups.map((g) => {
+    const c = useMedianCenter ? median(g) : mean(g);
+    return g.map((x) => Math.abs(x - c));
+  });
+  return oneWayAnova(zGroups);
+}
+
+export type PairwiseResult = {
+  i: number;
+  j: number;
+  diff: number;
+  statistic: number;
+  p: number;
+};
+
+/** Scheffé post-hoc: F = diff² / ((k−1) · SE²), p = 1 − Fcdf(F, k−1, dfw). */
+export function scheffePostHoc(
+  groups: number[][],
+  anova: ReturnType<typeof oneWayAnova>,
+): PairwiseResult[] {
+  const k = groups.length;
+  const results: PairwiseResult[] = [];
+  const { means, msw, dfw } = anova;
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) {
+      const ni = groups[i].length;
+      const nj = groups[j].length;
+      const diff = means[i] - means[j];
+      const se2 = msw * (1 / ni + 1 / nj);
+      const Fstat = (diff * diff) / ((k - 1) * se2);
+      const p = 1 - jStat.centralF.cdf(Fstat, k - 1, dfw);
+      results.push({ i, j, diff, statistic: Fstat, p });
+    }
+  }
+  return results;
+}
+
+/** Monte Carlo Dunnett FWER p for max |T| vs control (fixed seed, reproducible). */
+function dunnettFwerP(absT: number, df: number, ns: number[]): number {
+  if (ns.length < 2) return 1;
+  const n0 = ns[0];
+  const k = ns.length;
+  const M = 10000;
+  let seed = 0xdecafbad;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  let hit = 0;
+  for (let m = 0; m < M; m++) {
+    const g = jStat.gamma.inv(rand(), df / 2, 2) / df;
+    const z0 = jStat.normal.inv(rand(), 0, 1);
+    const invG = 1 / Math.sqrt(g);
+    let max = 0;
+    for (let i = 1; i < k; i++) {
+      const rho = Math.sqrt(n0 / (n0 + ns[i]));
+      const z1 = jStat.normal.inv(rand(), 0, 1);
+      const t = (rho * z0 + Math.sqrt(Math.max(0, 1 - rho * rho)) * z1) * invG;
+      max = Math.max(max, Math.abs(t));
+    }
+    if (max >= absT) hit++;
+  }
+  return hit / M;
+}
+
+/** Dunnett: each treatment vs first group (control). */
+export function dunnettPostHoc(
+  groups: number[][],
+  anova: ReturnType<typeof oneWayAnova>,
+): PairwiseResult[] {
+  const { means, msw, dfw } = anova;
+  const ns = groups.map((g) => g.length);
+  const results: PairwiseResult[] = [];
+  const n0 = ns[0];
+  for (let i = 1; i < groups.length; i++) {
+    const ni = ns[i];
+    const diff = means[i] - means[0];
+    const se = Math.sqrt(msw * (1 / ni + 1 / n0));
+    const t = diff / se;
+    const p = dunnettFwerP(Math.abs(t), dfw, ns);
+    results.push({ i: 0, j: i, diff, statistic: t, p });
+  }
+  return results;
+}
+
+/** Games–Howell: Welch pairwise t with Satterthwaite df. */
+export function gamesHowellPostHoc(groups: number[][]): PairwiseResult[] {
+  const k = groups.length;
+  const means = groups.map(mean);
+  const results: PairwiseResult[] = [];
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) {
+      const ni = groups[i].length;
+      const nj = groups[j].length;
+      const si = stdev(groups[i], true);
+      const sj = stdev(groups[j], true);
+      const diff = means[i] - means[j];
+      const se = Math.sqrt(si ** 2 / ni + sj ** 2 / nj);
+      const t = diff / se;
+      const num = (si ** 2 / ni + sj ** 2 / nj) ** 2;
+      const den = (si ** 2 / ni) ** 2 / (ni - 1) + (sj ** 2 / nj) ** 2 / (nj - 1);
+      const df = num / den;
+      const p = 2 * (1 - jStat.studentt.cdf(Math.abs(t), df));
+      results.push({ i, j, diff, statistic: t, p });
+    }
+  }
+  return results;
+}
+
+/** Average ranks for pooled sample (handles ties). */
+function averageRanks(values: number[]): number[] {
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const ranks = new Array(values.length);
+  let p = 0;
+  while (p < indexed.length) {
+    let q = p;
+    while (q < indexed.length && indexed[q].v === indexed[p].v) q++;
+    const avg = (p + 1 + q) / 2;
+    for (let k = p; k < q; k++) ranks[indexed[k].i] = avg;
+    p = q;
+  }
+  return ranks;
+}
+
+/** Dunn: rank-based pairwise z after pooled ranking. */
+export function dunnPostHoc(groups: number[][]): PairwiseResult[] {
+  const flat = groups.flat();
+  const ranks = averageRanks(flat);
+  let idx = 0;
+  const meanRanks = groups.map((g) => {
+    const sum = ranks.slice(idx, idx + g.length).reduce((a, b) => a + b, 0);
+    idx += g.length;
+    return sum / g.length;
+  });
+  const N = flat.length;
+  const denom = Math.sqrt((N * (N + 1)) / 12);
+  const results: PairwiseResult[] = [];
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      const ni = groups[i].length;
+      const nj = groups[j].length;
+      const diff = meanRanks[i] - meanRanks[j];
+      const se = denom * Math.sqrt(1 / ni + 1 / nj);
+      const z = diff / se;
+      const p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
+      results.push({ i, j, diff, statistic: z, p });
+    }
+  }
+  return results;
+}
+
+/** One-way repeated-measures ANOVA (subjects × conditions matrix). */
+export function repeatedMeasuresAnova(matrix: number[][]) {
+  const n = matrix.length;
+  if (n < 2) throw new Error("Need at least 2 subjects.");
+  const k = matrix[0].length;
+  if (k < 2 || matrix.some((r) => r.length !== k)) {
+    throw new Error("Each row must list the same number of conditions.");
+  }
+  const conditionMeans = Array.from({ length: k }, (_, j) =>
+    mean(matrix.map((r) => r[j])),
+  );
+  const subjectMeans = matrix.map((r) => mean(r));
+  const grand = mean(matrix.flat());
+
+  const ssCond = n * conditionMeans.reduce((s, m) => s + (m - grand) ** 2, 0);
+  const ssSubj = k * subjectMeans.reduce((s, m) => s + (m - grand) ** 2, 0);
+  const ssTotal = matrix.reduce(
+    (s, row) => s + row.reduce((ss, x) => ss + (x - grand) ** 2, 0),
+    0,
+  );
+  const ssError = Math.max(0, ssTotal - ssCond - ssSubj);
+  const dfCond = k - 1;
+  const dfError = (k - 1) * (n - 1);
+  const msCond = ssCond / dfCond;
+  const msError = ssError / dfError;
+  const F = msError > 0 ? msCond / msError : NaN;
+  const p = 1 - jStat.centralF.cdf(F, dfCond, dfError);
+  return { n, k, conditionMeans, F, dfCond, dfError, msCond, msError, p, ssCond, ssError };
+}
+
+function uniqueLevels(values: string[]): string[] {
+  return [...new Set(values)];
+}
+
+function buildDummy(
+  factor: string[],
+  levels: string[],
+): number[][] {
+  return factor.map((v) => {
+    const row = levels.slice(1).map((lvl) => (v === lvl ? 1 : 0));
+    return row;
+  });
+}
+
+/** OLS fit y ~ X (X columns, no intercept — intercept added). */
+function olsFit(y: number[], X: number[][]) {
+  const n = y.length;
+  const p = X[0]?.length ?? 0;
+  const aug = X.map((row) => [1, ...row]);
+  const q = p + 1;
+  const ata: number[][] = Array.from({ length: q }, () => Array(q).fill(0));
+  const aty = Array(q).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < q; j++) {
+      aty[j] += aug[i][j] * y[i];
+      for (let k = 0; k < q; k++) ata[j][k] += aug[i][j] * aug[i][k];
+    }
+  }
+  const beta = solveLinear(ata, aty);
+  const fitted = aug.map((row) => row.reduce((s, v, j) => s + v * beta[j], 0));
+  const my = mean(y);
+  const sst = y.reduce((s, yi) => s + (yi - my) ** 2, 0);
+  const sse = y.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
+  const mse = sse / Math.max(1, n - q);
+  return { beta, fitted, sse, mse, n, q, sst };
+}
+
+function solveLinear(A: number[][], b: number[]): number[] {
+  const n = b.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+    }
+    [M[col], M[pivot]] = [M[pivot], M[col]];
+    const div = M[col][col] || 1e-12;
+    for (let j = col; j <= n; j++) M[col][j] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+    }
+  }
+  return M.map((row) => row[n]);
+}
+
+type AnovaEffect = { name: string; df: number; ss: number; ms: number; F: number; p: number };
+
+function anovaEffect(
+  y: number[],
+  fullX: number[][],
+  reducedX: number[][],
+  label: string,
+): AnovaEffect {
+  const full = olsFit(y, fullX);
+  const red = olsFit(y, reducedX);
+  const df = full.q - red.q;
+  const ss = red.sse - full.sse;
+  const ms = ss / Math.max(1, df);
+  const dfError = full.n - full.q;
+  const F = full.mse > 0 ? ms / full.mse : NaN;
+  const p = 1 - jStat.centralF.cdf(F, df, dfError);
+  return { name: label, df, ss, ms, F, p };
+}
+
+/** Two-way ANOVA with interaction (OLS / Type I). */
+export function twoWayAnova(rows: { y: number; factors: string[] }[]) {
+  if (rows.length < 4) throw new Error("Need enough observations for two-way ANOVA.");
+  const y = rows.map((r) => r.y);
+  const aVals = rows.map((r) => r.factors[0]);
+  const bVals = rows.map((r) => r.factors[1]);
+  const aLev = uniqueLevels(aVals);
+  const bLev = uniqueLevels(bVals);
+  const dA = buildDummy(aVals, aLev);
+  const dB = buildDummy(bVals, bLev);
+  const dAB = dA.map((ra, i) => {
+    const rb = dB[i];
+    return ra.flatMap((va) => rb.map((vb) => va * vb));
+  });
+
+  const effects = [
+    anovaEffect(y, [...dA, ...dB, ...dAB], [...dB, ...dAB], "Factor A"),
+    anovaEffect(y, [...dA, ...dB, ...dAB], [...dA, ...dAB], "Factor B"),
+    anovaEffect(y, [...dA, ...dB, ...dAB], [...dA, ...dB], "A × B"),
+  ];
+  const full = olsFit(y, [...dA, ...dB, ...dAB]);
+  return { effects, dfError: full.n - full.q, mse: full.mse, n: full.n, aLev, bLev };
+}
+
+/** Three-way ANOVA with main effects and interactions (OLS). */
+export function threeWayAnova(rows: { y: number; factors: string[] }[]) {
+  if (rows.length < 8) throw new Error("Need enough observations for three-way ANOVA.");
+  const y = rows.map((r) => r.y);
+  const vals = [0, 1, 2].map((fi) => rows.map((r) => r.factors[fi]));
+  const levels = vals.map(uniqueLevels);
+  const dummies = vals.map((v, fi) => buildDummy(v, levels[fi]));
+  const [dA, dB, dC] = dummies;
+  const dAB = dA.map((ra, i) => ra.flatMap((va) => dB[i].map((vb) => va * vb)));
+  const dAC = dA.map((ra, i) => ra.flatMap((va) => dC[i].map((vc) => va * vc)));
+  const dBC = dB.map((rb, i) => rb.flatMap((vb) => dC[i].map((vc) => vb * vc)));
+  const dABC = dAB.map((rab, i) => rab.flatMap((vab) => dC[i].map((vc) => vab * vc)));
+
+  const fullX = [...dA, ...dB, ...dC, ...dAB, ...dAC, ...dBC, ...dABC];
+  const effects = [
+    anovaEffect(y, fullX, [...dB, ...dC, ...dAB, ...dAC, ...dBC, ...dABC], "Factor A"),
+    anovaEffect(y, fullX, [...dA, ...dC, ...dAB, ...dAC, ...dBC, ...dABC], "Factor B"),
+    anovaEffect(y, fullX, [...dA, ...dB, ...dAB, ...dAC, ...dBC, ...dABC], "Factor C"),
+    anovaEffect(y, fullX, [...dA, ...dB, ...dC, ...dAC, ...dBC, ...dABC], "A × B"),
+    anovaEffect(y, fullX, [...dA, ...dB, ...dC, ...dAB, ...dBC, ...dABC], "A × C"),
+    anovaEffect(y, fullX, [...dA, ...dB, ...dC, ...dAB, ...dAC, ...dABC], "B × C"),
+    anovaEffect(y, fullX, [...dA, ...dB, ...dC, ...dAB, ...dAC, ...dBC], "A × B × C"),
+  ];
+  const full = olsFit(y, fullX);
+  return { effects, dfError: full.n - full.q, mse: full.mse, n: full.n };
+}
+
+/** One-way ANCOVA: y ~ group + covariate. */
+export function ancova(rows: { y: number; factors: string[] }[]) {
+  if (rows.length < 3) throw new Error("Need more observations for ANCOVA.");
+  const y = rows.map((r) => r.y);
+  const groups = rows.map((r) => r.factors[0]);
+  const cov = rows.map((r) => Number(r.factors[1]));
+  if (cov.some((c) => !Number.isFinite(c))) throw new Error("Covariate must be numeric.");
+  const gLev = uniqueLevels(groups);
+  const dG = buildDummy(groups, gLev);
+  const dCov = cov.map((c) => [c]);
+  const fullX = [...dG, ...dCov];
+  const groupEffect = anovaEffect(y, fullX, dCov, "Group (adjusted)");
+  const full = olsFit(y, fullX);
+  return { groupEffect, dfError: full.n - full.q, mse: full.mse, n: full.n, gLev };
+}
+
+/** One-way MANOVA via Wilks' λ (Rao F approximation). */
+export function oneWayManova(rows: { group: string; y: number[] }[]) {
+  if (rows.length < 3) throw new Error("Need more observations for MANOVA.");
+  const groups = uniqueLevels(rows.map((r) => r.group));
+  const pVars = rows[0].y.length;
+  if (pVars < 2) throw new Error("MANOVA needs 2+ dependent variables.");
+  const k = groups.length;
+  if (k < 2) throw new Error("MANOVA needs 2+ groups.");
+
+  const byGroup = groups.map((g) => rows.filter((r) => r.group === g).map((r) => r.y));
+  const ns = byGroup.map((g) => g.length);
+  const N = rows.length;
+
+  const grand = Array.from({ length: pVars }, (_, j) =>
+    mean(rows.map((r) => r.y[j])),
+  );
+  const groupMeans = byGroup.map((g) =>
+    Array.from({ length: pVars }, (_, j) => mean(g.map((row) => row[j]))),
+  );
+
+  const H: number[][] = Array.from({ length: pVars }, () => Array(pVars).fill(0));
+  for (let gi = 0; gi < k; gi++) {
+    const diff = groupMeans[gi].map((m, j) => m - grand[j]);
+    for (let a = 0; a < pVars; a++) {
+      for (let b = 0; b < pVars; b++) {
+        H[a][b] += ns[gi] * diff[a] * diff[b];
+      }
+    }
+  }
+
+  const E: number[][] = Array.from({ length: pVars }, () => Array(pVars).fill(0));
+  for (let gi = 0; gi < k; gi++) {
+    for (const row of byGroup[gi]) {
+      const diff = row.map((v, j) => v - groupMeans[gi][j]);
+      for (let a = 0; a < pVars; a++) {
+        for (let b = 0; b < pVars; b++) E[a][b] += diff[a] * diff[b];
+      }
+    }
+  }
+
+  const HE = E.map((row, i) => row.map((v, j) => v + H[i][j]));
+  const lambda = det(E) / det(HE);
+  const dfh = k - 1;
+  const dfe = N - k - pVars + 1;
+  const s = Math.min(pVars, dfh);
+  const t = dfe - 0.5 * (pVars - s + 1);
+  const RaoF =
+    ((1 - Math.pow(lambda, 1 / s)) / Math.pow(lambda, 1 / s)) * (t / (s * dfh));
+  const Fdf1 = s * dfh;
+  const Fdf2 = t;
+  const pVal = 1 - jStat.centralF.cdf(RaoF, Fdf1, Fdf2);
+
+  return { lambda, RaoF, Fdf1, Fdf2, p: pVal, dfh, dfe, k, pVars, groups, N };
+}
+
+function det(M: number[][]): number {
+  const n = M.length;
+  const A = M.map((r) => r.slice());
+  let detVal = 1;
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(A[r][col]) > Math.abs(A[pivot][col])) pivot = r;
+    }
+    if (Math.abs(A[pivot][col]) < 1e-14) return 0;
+    if (pivot !== col) {
+      [A[col], A[pivot]] = [A[pivot], A[col]];
+      detVal *= -1;
+    }
+    detVal *= A[col][col];
+    const div = A[col][col];
+    for (let j = 0; j < n; j++) A[col][j] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = A[r][col];
+      for (let j = 0; j < n; j++) A[r][j] -= f * A[col][j];
+    }
+  }
+  return detVal;
 }
 
 export { variance };

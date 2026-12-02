@@ -6,68 +6,41 @@ export const categoryGuides: Record<
 > = {
   "descriptive-statistics": {
     whenToUse: "Use descriptive tools to summarize a single sample before formal inference.",
-    tips: [
-      "Paste numbers separated by commas, spaces, or new lines (spreadsheet paste works).",
-      "Choose Sample vs Population when SD/variance are shown so the denominator matches your design.",
-      "Outliers can pull the mean and SD; check the five-number summary or a box plot.",
-    ],
+    tips: ["Paste numbers separated by commas, spaces, or new lines."],
   },
   "hypothesis-testing": {
     whenToUse: "Use a hypothesis test when you want to assess evidence against a null claim at a chosen α.",
-    tips: [
-      "State H₀ and H₁ before looking at the p-value.",
-      "Report the test statistic, df (if any), p-value, effect size, and CI when available.",
-      "Check assumptions (independence, normality/large n, equal variances) for the chosen test.",
-    ],
+    tips: ["State H₀ and H₁ before looking at the p-value."],
   },
   probability: {
     whenToUse: "Use distribution calculators to get PDF/PMF, CDF, or quantiles under a named model.",
-    tips: [
-      "Confirm whether you need P(X = x), P(X ≤ x), or a critical value.",
-      "Parameterize carefully (e.g., σ vs σ², rate vs scale).",
-    ],
+    tips: ["Confirm whether you need P(X = x), P(X ≤ x), or a critical value."],
   },
   "confidence-interval": {
     whenToUse: "Use a confidence interval to estimate a parameter with a stated long-run coverage rate.",
     tips: [
       "A 95% CI does not mean the parameter has a 95% probability of lying inside this realized interval.",
-      "Narrower intervals need more data, less variability, or lower confidence.",
     ],
   },
   "regression-analysis": {
     whenToUse: "Use regression to model how predictors relate to an outcome and to make predictions.",
-    tips: [
-      "Plot residuals vs fitted values to check linearity and constant variance.",
-      "Do not extrapolate far outside the observed predictor range.",
-      "For logistic models, the outcome should be binary (0/1).",
-      "For Tobit, set the left-censor limit to match your floor (often 0) and check how many rows are censored.",
-    ],
+    tips: ["Do not extrapolate far outside the observed predictor range."],
   },
   correlation: {
     whenToUse: "Use correlation to measure association strength/direction—not causation.",
-    tips: [
-      "Pearson assumes roughly linear association and interval/ratio scales.",
-      "Spearman/Kendall are better for monotonic or ordinal relationships.",
-      "Always scatterplot the data.",
-    ],
+    tips: ["Pearson assumes roughly linear association; use Spearman for ordinal/monotonic data."],
   },
   "experimental-design": {
     whenToUse: "Use design tools to plan sample size, randomization, or factorial/response-surface runs.",
-    tips: [
-      "Fix your primary endpoint and smallest meaningful effect before computing n.",
-      "Screening designs estimate main effects; follow up with refinement experiments.",
-    ],
+    tips: ["Fix your primary endpoint before computing n."],
   },
   finance: {
     whenToUse: "Use finance calculators for loans, interest, valuation, and affordability estimates.",
-    tips: [
-      "Rates are typically annual percentages; compounding frequency matters.",
-      "Results are educational estimates, not personalized financial advice.",
-    ],
+    tips: ["Results are educational estimates, not personalized financial advice."],
   },
   percentages: {
     whenToUse: "Use percentage tools for parts-of-whole, change, markup/discount, and conversions.",
-    tips: ["Percent change uses the starting value in the denominator.", "Percent difference uses the average magnitude."],
+    tips: ["Percent change uses the starting value in the denominator."],
   },
   algebra: {
     whenToUse: "Use algebra tools to evaluate expressions, roots, exponents, and equation solutions.",
@@ -75,10 +48,7 @@ export const categoryGuides: Record<
   },
   "geometry-plane": {
     whenToUse: "Use plane geometry calculators for 2D lengths, areas, and coordinate geometry.",
-    tips: [
-      "Keep units consistent across all inputs.",
-      "For distance and slope, use the same scale on both axes.",
-    ],
+    tips: ["Keep units consistent across all inputs."],
     interpretation: [
       "Area results are in square units of your length unit.",
       "Coordinate tools assume a flat Cartesian plane.",
@@ -108,24 +78,12 @@ export const categoryGuides: Record<
     ],
   },
   chart: {
-    whenToUse: "Use chart makers to visualize distributions, comparisons, and relationships.",
-    howTo: [
-      "Enter numeric values (and labels if asked).",
-      "Click Calculate to plot the chart.",
-      "Fix any mistyped value that dominates the scale.",
-    ],
-    tips: [
-      "Label axes and units in your write-up.",
-      "Choose a chart type that matches the question (distribution vs comparison vs trend).",
-    ],
-    interpretation: [
-      "Largest input should map to the tallest bar or largest slice.",
-      "Non-numeric cells leave gaps or empty charts.",
-    ],
+    whenToUse: "Use chart pages to explore a pasted series; read each tool’s method note for preview limitations.",
+    tips: ["Some chart URLs still show a frequency-bar preview until that type PASSes QA."],
   },
   physics: {
     whenToUse: "Use physics calculators for textbook relations among force, energy, motion, and waves.",
-    tips: ["SI units are assumed unless noted.", "Signs depend on your chosen coordinate system."],
+    tips: ["SI units are assumed unless noted."],
   },
   health: {
     whenToUse:
@@ -179,7 +137,7 @@ export const categoryGuides: Record<
   },
   "random-tools": {
     whenToUse: "Use random generators for sampling, games, and PIN/password drafts.",
-    tips: ["Browser randomness is fine for casual use; cryptographic needs require dedicated CSPRNG tools."],
+    tips: ["Not for cryptographic passwords unless the page says otherwise."],
   },
   "text-tools": {
     whenToUse: "Use text counters for character/word stats and simple frequency tables.",
@@ -215,7 +173,7 @@ export const categoryGuides: Record<
   },
   games: {
     whenToUse: "Use games/sports calculators for odds, dice, and score helpers.",
-    tips: ["Gambling odds are educational estimates, not betting advice."],
+    tips: ["Educational or demo tools only—not official scorers or betting advice."],
   },
   "measurement-systems": {
     whenToUse: "Use MSA/Gage tools to quantify measurement system variation.",

@@ -10,26 +10,44 @@ export function parseNumbers(text: string): number[] {
 
 /** Parse two columns of paired data (x y per line, or two comma-separated lists). */
 export function parsePaired(text: string): { x: number[]; y: number[] } {
-  const lines = text
-    .trim()
+  const trimmed = text.trim();
+  const lines = trimmed
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  if (lines.length >= 2 && lines.every((l) => /[,;\t ]/.test(l))) {
-    const x: number[] = [];
-    const y: number[] = [];
-    for (const line of lines) {
-      const parts = line.split(/[,;\t ]+/).map(Number);
-      if (parts.length >= 2 && parts.every(Number.isFinite)) {
-        x.push(parts[0]);
-        y.push(parts[1]);
-      }
-    }
-    if (x.length) return { x, y };
+  const lineTokens = lines.map((line) => line.split(/[,;\t ]+/).map((s) => s.trim()).filter(Boolean));
+
+  if (lines.length > 1 && lineTokens.every((t) => t.length === 1)) {
+    const x = lineTokens.map((t) => Number(t[0])).filter(Number.isFinite);
+    return { x, y: [] };
+  }
+
+  const pairLines =
+    lines.length >= 1 &&
+    lineTokens.every((t) => t.length === 2) &&
+    lineTokens.every((t) => Number.isFinite(Number(t[0])) && Number.isFinite(Number(t[1])));
+  if (pairLines) {
+    const x = lineTokens.map((t) => Number(t[0]));
+    const y = lineTokens.map((t) => Number(t[1]));
+    return { x, y };
+  }
+
+  if (lines.length === 2) {
+    const a = parseNumbers(lines[0]);
+    const b = parseNumbers(lines[1]);
+    if (a.length === b.length && a.length > 0) return { x: a, y: b };
   }
 
   const all = parseNumbers(text);
+  if (lines.length <= 1) {
+    if (all.length > 0 && all.length % 2 === 0) {
+      const mid = all.length / 2;
+      return { x: all.slice(0, mid), y: all.slice(mid) };
+    }
+    return { x: all, y: [] };
+  }
+
   const mid = Math.floor(all.length / 2);
   return { x: all.slice(0, mid), y: all.slice(mid, mid * 2) };
 }
@@ -85,7 +103,46 @@ export function parseGroups(text: string): { labels: string[]; groups: number[][
   return { labels: [], groups: [] };
 }
 
-/** Parse a contingency table: rows of comma-separated counts. */
+/** Parse y, factor1, factor2, … per line (first column = numeric y). */
+export function parseFactorRows(
+  text: string,
+  nFactors: number,
+): { y: number; factors: string[] }[] {
+  const lines = text
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const rows: { y: number; factors: string[] }[] = [];
+  for (const line of lines) {
+    const parts = line.split(/[,;\t]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length < 1 + nFactors) continue;
+    const y = Number(parts[0]);
+    if (!Number.isFinite(y)) continue;
+    rows.push({ y, factors: parts.slice(1, 1 + nFactors) });
+  }
+  return rows;
+}
+
+/** Parse group, y1, y2, … per line for MANOVA. */
+export function parseManovaRows(text: string): { group: string; y: number[] }[] {
+  const lines = text
+    .trim()
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const rows: { group: string; y: number[] }[] = [];
+  for (const line of lines) {
+    const parts = line.split(/[,;\t]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length < 3) continue;
+    const group = parts[0];
+    const y = parts.slice(1).map(Number).filter(Number.isFinite);
+    if (y.length >= 2) rows.push({ group, y });
+  }
+  return rows;
+}
+
+/** Parse contingency table: rows of comma-separated counts. */
 export function parseMatrix(text: string): number[][] {
   return text
     .trim()

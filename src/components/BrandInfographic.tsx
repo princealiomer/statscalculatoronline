@@ -31,7 +31,7 @@ export function BrandInfographic() {
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <div className="grid grid-cols-2 gap-3">
-            <StatChip value={`${calcCount}+`} label="Working calculators" />
+            <StatChip value={`${calcCount}`} label="Calculators in catalog" />
             <StatChip value={`${catCount}`} label="Topic categories" />
             <StatChip value="APA" label="Free write-ups" />
             <StatChip value="PDF" label="Full breakdown exports" />

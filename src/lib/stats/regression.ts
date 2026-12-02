@@ -143,6 +143,47 @@ export function multipleLinearRegression(X: number[][], y: number[]) {
   return { beta, r2, adjR2, n, p, sse };
 }
 
+export function polynomialRegression(x: number[], y: number[], degree: number) {
+  const n = Math.min(x.length, y.length);
+  const xs = x.slice(0, n);
+  const ys = y.slice(0, n);
+  const p = degree + 1;
+  if (n < p) throw new Error(`Need at least ${p} observations for degree ${degree}.`);
+  const AtA: number[][] = Array.from({ length: p }, () => Array(p).fill(0));
+  const Aty: number[] = Array(p).fill(0);
+  for (let i = 0; i < n; i++) {
+    const xi = xs[i];
+    const yi = ys[i];
+    const powers: number[] = [];
+    let pw = 1;
+    for (let d = 0; d < p; d++) {
+      powers.push(pw);
+      pw *= xi;
+    }
+    for (let j = 0; j < p; j++) {
+      Aty[j] += powers[j] * yi;
+      for (let k = 0; k < p; k++) AtA[j][k] += powers[j] * powers[k];
+    }
+  }
+  const coeffs = solveN(AtA, Aty);
+  const fitted = xs.map((xi) => coeffs.reduce((s, c, d) => s + c * xi ** d, 0));
+  const my = mean(ys);
+  const sst = ys.reduce((s, yi) => s + (yi - my) ** 2, 0);
+  const sse = ys.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
+  const r2 = 1 - sse / sst;
+  return {
+    degree,
+    coeffs,
+    a: coeffs[0],
+    b: coeffs[1],
+    c: coeffs[2],
+    r2,
+    n,
+    sse,
+    predict: (xv: number) => coeffs.reduce((s, c, d) => s + c * xv ** d, 0),
+  };
+}
+
 function solveN(A: number[][], B: number[]): number[] {
   const n = B.length;
   const M = A.map((row, i) => [...row, B[i]]);

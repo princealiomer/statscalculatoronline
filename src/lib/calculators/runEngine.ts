@@ -35,6 +35,7 @@ import {
   fishersExact,
   grubbsOutliers,
   kruskalWallis,
+  binomialTest,
   mannWhitney,
   oneProportionZ,
   oneSampleT,
@@ -45,7 +46,18 @@ import {
   twoProportionZ,
   twoSampleT,
   twoSampleZ,
+  welchAnova,
   wilcoxonSignedRank,
+  leveneTest,
+  scheffePostHoc,
+  dunnettPostHoc,
+  gamesHowellPostHoc,
+  dunnPostHoc,
+  repeatedMeasuresAnova,
+  twoWayAnova,
+  threeWayAnova,
+  ancova,
+  oneWayManova,
   type Alternative,
 } from "@/lib/stats/hypothesis";
 import {
@@ -58,12 +70,27 @@ import {
   sdCI,
 } from "@/lib/stats/confidence";
 import {
+  crossoverTreatmentEffect,
+  panelFixedEffects,
+  parseCrossoverRows,
+  rddLocalLinear,
+  twoStageLS,
+  vintageSummary,
+} from "@/lib/stats/causal";
+import {
   exponentialRegression,
   logisticRegression,
   multipleLinearRegression,
+  polynomialRegression,
   quadraticRegression,
   simpleLinearRegression,
 } from "@/lib/stats/regression";
+import {
+  coxFromRows,
+  kaplanMeierForRows,
+  logRankTest,
+  parseSurvivalRows,
+} from "@/lib/stats/survival";
 import {
   cca as runCca,
   cfaOneFactor,
@@ -72,7 +99,14 @@ import {
   pca as runPca,
   tobitMLE,
 } from "@/lib/stats/multivariate";
-import { parseGroups, parseMatrix, parseNumbers, parsePaired } from "@/lib/stats/parse";
+import {
+  parseFactorRows,
+  parseGroups,
+  parseManovaRows,
+  parseMatrix,
+  parseNumbers,
+  parsePaired,
+} from "@/lib/stats/parse";
 import { apaTest, fmt, fmtP, type CalcResult } from "@/lib/stats/format";
 import { runSoupStats } from "@/lib/calculators/engines/soupStats";
 import { runSoupMath } from "@/lib/calculators/engines/soupMath";
@@ -504,6 +538,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "zscore": {
         const data = needData(input, 1);
         const sample = isSample(input);
+        const fmtZ = (z: number) => (Number.isFinite(z) ? z.toFixed(3) : "—");
         if (data.length === 1) {
           const m = Number(input.mean);
           const s = Number(input.sd);
@@ -512,8 +547,8 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           }
           const z = (data[0] - m) / s;
           return ok(
-            [{ label: "z", value: fmt(z) }],
-            [{ title: "z-score", detail: `(x − μ) / σ = ${fmt(z)}` }],
+            [{ label: "z", value: fmtZ(z) }],
+            [{ title: "z-score", detail: `(x − μ) / σ = ${fmtZ(z)}` }],
           );
         }
         const zs = zScores(data, sample);
@@ -521,7 +556,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           [
             { label: "Mean", value: fmt(mean(data)) },
             { label: sample ? "SD (sample)" : "SD (population)", value: fmt(stdev(data, sample)) },
-            { label: "Z-scores", value: zs.map(fmt).join(", ") },
+            { label: "Z-scores", value: zs.map(fmtZ).join(", ") },
           ],
           [{ title: "Standardize", detail: "z = (x − mean) / SD for each value" }],
         );
@@ -822,18 +857,209 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         );
       }
 
-      case "one-way-anova":
-      case "welch-anova":
-      case "tukey":
       case "scheffe":
       case "dunnett":
       case "games-howell":
-      case "dunn":
-      case "three-way-anova":
-      case "two-way-anova":
-      case "rm-anova":
-      case "ancova":
+      case "dunn": {
+        const { groups, labels } = parseGroups(input.data ?? "");
+        if (groups.length < 2) throw new Error("Provide 2+ groups (blank-line separated or Label: values).");
+        let fields: { label: string; value: string }[] = [];
+        let title: string;
+        let testName: string;
+        let minP = 1;
+        if (engine === "scheffe") {
+          const anova = oneWayAnova(groups);
+          const pairs = scheffePostHoc(groups, anova);
+          minP = Math.min(...pairs.map((x) => x.p), anova.p);
+          fields = [
+            { label: "ANOVA F", value: fmt(anova.F) },
+            { label: "ANOVA p", value: fmtP(anova.p) },
+            ...pairs.map((r) => ({
+              label: `${labels[r.i]} vs ${labels[r.j]}`,
+              value: `diff=${fmt(r.diff)}, F=${fmt(r.statistic)}, p=${fmtP(r.p)}`,
+            })),
+          ];
+          title = "Scheffé post-hoc";
+          testName = "Scheffé";
+        } else if (engine === "dunnett") {
+          const anova = oneWayAnova(groups);
+          const pairs = dunnettPostHoc(groups, anova);
+          minP = Math.min(...pairs.map((x) => x.p), anova.p);
+          fields = [
+            { label: "ANOVA F", value: fmt(anova.F) },
+            { label: "Control", value: labels[0] },
+            ...pairs.map((r) => ({
+              label: `${labels[r.j]} vs ${labels[0]}`,
+              value: `diff=${fmt(r.diff)}, t=${fmt(r.statistic)}, p=${fmtP(r.p)}`,
+            })),
+          ];
+          title = "Dunnett vs control";
+          testName = "Dunnett";
+        } else if (engine === "games-howell") {
+          const pairs = gamesHowellPostHoc(groups);
+          minP = Math.min(...pairs.map((x) => x.p));
+          fields = pairs.map((r) => ({
+            label: `${labels[r.i]} vs ${labels[r.j]}`,
+            value: `diff=${fmt(r.diff)}, t=${fmt(r.statistic)}, p=${fmtP(r.p)}`,
+          }));
+          title = "Games–Howell";
+          testName = "Games–Howell";
+        } else {
+          const pairs = dunnPostHoc(groups);
+          minP = Math.min(...pairs.map((x) => x.p));
+          fields = pairs.map((r) => ({
+            label: `${labels[r.i]} vs ${labels[r.j]}`,
+            value: `Δrank=${fmt(r.diff)}, z=${fmt(r.statistic)}, p=${fmtP(r.p)}`,
+          }));
+          title = "Dunn post-hoc";
+          testName = "Dunn";
+        }
+        return ok(
+          fields,
+          [{ title, detail: `${testName} pairwise comparisons` }],
+          apaTest({ test: testName, statistic: "—", value: 0, p: minP }),
+        );
+      }
+
+      case "rm-anova": {
+        const m = parseMatrix(input.data ?? "");
+        if (m.length < 2 || m[0].length < 2) {
+          throw new Error("Paste subjects×conditions matrix (one row per subject).");
+        }
+        const r = repeatedMeasuresAnova(m);
+        return ok(
+          [
+            { label: "F", value: fmt(r.F) },
+            { label: "df (conditions)", value: r.dfCond },
+            { label: "df error", value: r.dfError },
+            { label: "p", value: fmtP(r.p) },
+            ...r.conditionMeans.map((m, i) => ({
+              label: `Condition ${i + 1} mean`,
+              value: fmt(m),
+            })),
+          ],
+          [{ title: "Repeated-measures ANOVA", detail: `F=${fmt(r.F)}, p=${fmtP(r.p)}` }],
+          apaTest({ test: "Repeated-measures ANOVA", statistic: "F", value: r.F, df: `${r.dfCond}, ${r.dfError}`, p: r.p }),
+        );
+      }
+
+      case "two-way-anova": {
+        const rows = parseFactorRows(input.data ?? "", 2);
+        if (rows.length < 4) throw new Error("Paste rows: y, FactorA, FactorB (one row per observation).");
+        const r = twoWayAnova(rows);
+        return ok(
+          [
+            ...r.effects.map((e) => ({
+              label: e.name,
+              value: `F=${fmt(e.F)}, df=${e.df}, p=${fmtP(e.p)}`,
+            })),
+            { label: "Error df", value: r.dfError },
+            { label: "MSE", value: fmt(r.mse) },
+          ],
+          [{ title: "Two-way ANOVA", detail: `${r.aLev.length}×${r.bLev.length} design, n=${r.n}` }],
+          apaTest({
+            test: "Two-way ANOVA",
+            statistic: "F",
+            value: r.effects[0]?.F ?? 0,
+            df: String(r.dfError),
+            p: r.effects[0]?.p ?? 1,
+          }),
+        );
+      }
+
+      case "three-way-anova": {
+        const rows = parseFactorRows(input.data ?? "", 3);
+        if (rows.length < 8) throw new Error("Paste rows: y, A, B, C (one row per observation).");
+        const r = threeWayAnova(rows);
+        return ok(
+          r.effects.map((e) => ({
+            label: e.name,
+            value: `F=${fmt(e.F)}, df=${e.df}, p=${fmtP(e.p)}`,
+          })),
+          [{ title: "Three-way ANOVA", detail: `n=${r.n}` }],
+          apaTest({
+            test: "Three-way ANOVA",
+            statistic: "F",
+            value: r.effects[0]?.F ?? 0,
+            df: String(r.dfError),
+            p: r.effects[0]?.p ?? 1,
+          }),
+        );
+      }
+
+      case "ancova": {
+        const rows = parseFactorRows(input.data ?? "", 2);
+        if (rows.length < 3) throw new Error("Paste rows: y, group, covariate.");
+        const r = ancova(rows);
+        const e = r.groupEffect;
+        return ok(
+          [
+            { label: "Group F (adjusted)", value: fmt(e.F) },
+            { label: "df", value: e.df },
+            { label: "p", value: fmtP(e.p) },
+            { label: "Error df", value: r.dfError },
+            { label: "MSE", value: fmt(r.mse) },
+          ],
+          [{ title: "ANCOVA", detail: `Groups: ${r.gLev.join(", ")}` }],
+          apaTest({ test: "ANCOVA (group effect)", statistic: "F", value: e.F, df: e.df, p: e.p }),
+        );
+      }
+
       case "manova": {
+        const rows = parseManovaRows(input.data ?? "");
+        if (rows.length < 3) throw new Error("Paste rows: group, y1, y2, …");
+        const r = oneWayManova(rows);
+        return ok(
+          [
+            { label: "Wilks Λ", value: fmt(r.lambda) },
+            { label: "Rao F", value: fmt(r.RaoF) },
+            { label: "df1", value: fmt(r.Fdf1) },
+            { label: "df2", value: fmt(r.Fdf2) },
+            { label: "p", value: fmtP(r.p) },
+            { label: "Groups", value: r.groups.join(", ") },
+          ],
+          [{ title: "One-way MANOVA", detail: `Λ=${fmt(r.lambda)}, p=${fmtP(r.p)}` }],
+          apaTest({
+            test: "One-way MANOVA",
+            statistic: "F",
+            value: r.RaoF,
+            df: `${fmt(r.Fdf1)}, ${fmt(r.Fdf2)}`,
+            p: r.p,
+          }),
+        );
+      }
+
+      case "welch-anova": {
+        const { groups, labels } = parseGroups(input.data ?? "");
+        if (groups.length < 2) throw new Error("Provide 2+ groups (blank-line separated or Label: values).");
+        const r = welchAnova(groups);
+        return ok(
+          [
+            { label: "Welch F", value: fmt(r.F) },
+            { label: "df1", value: fmt(r.df1) },
+            { label: "df2", value: fmt(r.df2) },
+            { label: "p", value: fmtP(r.p) },
+            ...r.means.map((m, i) => ({ label: `${labels[i]} mean`, value: fmt(m) })),
+            ...r.vars.map((v, i) => ({ label: `${labels[i]} variance`, value: fmt(v) })),
+          ],
+          [
+            {
+              title: "Welch ANOVA",
+              detail: `Unequal-variance F=${fmt(r.F)}, df≈(${fmt(r.df1)}, ${fmt(r.df2)}), p=${fmtP(r.p)}`,
+            },
+          ],
+          apaTest({
+            test: "Welch ANOVA",
+            statistic: "F",
+            value: r.F,
+            df: `${fmt(r.df1)}, ${fmt(r.df2)}`,
+            p: r.p,
+          }),
+        );
+      }
+
+      case "one-way-anova":
+      case "tukey": {
         const { groups, labels } = parseGroups(input.data ?? "");
         if (groups.length < 2) throw new Error("Provide 2+ groups (blank-line separated or Label: values).");
         const r = oneWayAnova(groups);
@@ -846,16 +1072,19 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           { label: "MSW", value: fmt(r.msw) },
           ...r.means.map((m, i) => ({ label: `${labels[i]} mean`, value: fmt(m) })),
         ];
-        // Tukey pairwise (approximate using studentized range critical ~ q from normal*sqrt2 for demo)
-        if (["tukey", "scheffe", "dunnett", "games-howell", "dunn"].includes(engine)) {
+        if (engine === "tukey") {
+          const k = groups.length;
+          const nPairs = (k * (k - 1)) / 2;
           for (let i = 0; i < groups.length; i++) {
             for (let j = i + 1; j < groups.length; j++) {
               const ni = groups[i].length;
               const nj = groups[j].length;
               const diff = r.means[i] - r.means[j];
+              // Tukey–Kramer SE; p via student-t with Bonferroni (jStat has no studentized-range CDF)
               const se = Math.sqrt(r.msw * (1 / ni + 1 / nj));
-              const t = diff / se;
-              const p = 2 * (1 - jStat.studentt.cdf(Math.abs(t), r.dfw));
+              const t = Math.abs(diff) / se;
+              const pRaw = 2 * (1 - jStat.studentt.cdf(t, r.dfw));
+              const p = Math.min(1, pRaw * nPairs);
               fields.push({
                 label: `${labels[i]} vs ${labels[j]}`,
                 value: `diff=${fmt(diff)}, p≈${fmtP(p)}`,
@@ -870,7 +1099,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { title: "F-test", detail: `F=${fmt(r.F)}, p=${fmtP(r.p)}` },
           ],
           apaTest({
-            test: engine.includes("anova") || engine === "ancova" || engine === "manova" ? "ANOVA" : "Post-hoc",
+            test: engine === "tukey" ? "Tukey HSD" : "One-way ANOVA",
             statistic: "F",
             value: r.F,
             df: `${r.dfb}, ${r.dfw}`,
@@ -938,14 +1167,23 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           b = parseNumbers(input.dataB ?? "");
         }
         if (a.length < 1 || b.length < 1) throw new Error("Provide two groups.");
-        const r = mannWhitney(a, b);
+        const r = mannWhitney(a, b, alt(input));
         return ok(
           [
             { label: "U", value: fmt(r.U) },
             { label: "z", value: fmt(r.z) },
             { label: "p", value: fmtP(r.p) },
+            { label: "Method", value: r.method },
           ],
-          [{ title: "Mann-Whitney", detail: `U=${fmt(r.U)}, z=${fmt(r.z)}` }],
+          [
+            {
+              title: "Mann-Whitney",
+              detail:
+                r.method === "exact"
+                  ? `Exact p from U distribution; U=${fmt(r.U)}`
+                  : `Normal approximation; U=${fmt(r.U)}, z=${fmt(r.z)}`,
+            },
+          ],
           apaTest({ test: "Mann-Whitney U", statistic: "U", value: r.U, p: r.p }),
         );
       }
@@ -1019,8 +1257,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         );
       }
 
-      case "one-prop-z":
-      case "binomial-test": {
+      case "one-prop-z": {
         const successes = Number(input.successes ?? input.x);
         const n = Number(input.n);
         const p0 = Number(input.p0 ?? 0.5);
@@ -1034,6 +1271,28 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           ],
           [{ title: "Proportion test", detail: `z=${fmt(r.z)}` }],
           apaTest({ test: "One-proportion z-test", statistic: "z", value: r.z, p: r.p, alpha: r.alpha }),
+        );
+      }
+
+      case "binomial-test": {
+        const successes = Number(input.successes ?? input.x);
+        const n = Number(input.n);
+        const p0 = Number(input.p0 ?? 0.5);
+        const r = binomialTest(successes, n, p0, alt(input), alpha(input));
+        return ok(
+          [
+            { label: "p̂", value: fmt(r.phat) },
+            { label: "p", value: fmtP(r.p) },
+            { label: "Method", value: "exact binomial" },
+          ],
+          [{ title: "Exact binomial test", detail: `P(X as extreme as ${successes} | n=${n}, p₀=${p0})` }],
+          apaTest({
+            test: "Exact binomial test",
+            statistic: "x",
+            value: successes,
+            p: r.p,
+            alpha: r.alpha,
+          }),
         );
       }
 
@@ -1085,19 +1344,19 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "levene": {
         const { groups, labels } = parseGroups(input.data ?? "");
         if (groups.length < 2) throw new Error("Provide 2+ groups.");
-        const zGroups = groups.map((g) => {
-          const med = median(g);
-          return g.map((x) => Math.abs(x - med));
-        });
-        const r = oneWayAnova(zGroups);
+        const r = leveneTest(groups, true);
         return ok(
           [
-            { label: "W (Levene)", value: fmt(r.F) },
+            { label: "W (Brown–Forsythe)", value: fmt(r.F) },
             { label: "p", value: fmtP(r.p) },
-            ...labels.map((l, i) => ({ label: `${l} mean |dev|`, value: fmt(mean(zGroups[i])) })),
+            ...labels.map((l, i) => {
+              const med = median(groups[i]);
+              const mad = mean(groups[i].map((x) => Math.abs(x - med)));
+              return { label: `${l} median |dev|`, value: fmt(mad) };
+            }),
           ],
           [{ title: "Levene (median center)", detail: `W=${fmt(r.F)}` }],
-          apaTest({ test: "Levene test", statistic: "W", value: r.F, df: `${r.dfb}, ${r.dfw}`, p: r.p }),
+          apaTest({ test: "Brown–Forsythe test", statistic: "W", value: r.F, df: `${r.dfb}, ${r.dfw}`, p: r.p }),
         );
       }
 
@@ -1202,18 +1461,31 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const dist = (input.distribution ?? "z").toLowerCase();
         const a = alpha(input);
         const tail = alt(input);
+        const upperP = tail === "two-sided" ? 1 - a / 2 : 1 - a;
         let crit: number;
         if (dist === "t") {
           const df = Number(input.df);
-          crit = jStat.studentt.inv(tail === "two-sided" ? 1 - a / 2 : 1 - a, df);
+          crit = jStat.studentt.inv(upperP, df);
         } else if (dist === "chisquare" || dist === "chi") {
-          crit = jStat.chisquare.inv(1 - a, Number(input.df));
+          crit = jStat.chisquare.inv(upperP, Number(input.df));
         } else if (dist === "f") {
-          crit = jStat.centralF.inv(1 - a, Number(input.df1), Number(input.df2));
+          crit = jStat.centralF.inv(upperP, Number(input.df1), Number(input.df2));
         } else {
-          crit = jStat.normal.inv(tail === "two-sided" ? 1 - a / 2 : 1 - a, 0, 1);
+          crit = jStat.normal.inv(upperP, 0, 1);
         }
-        return ok([{ label: "Critical value", value: fmt(crit) }], [{ title: "Critical value", detail: `${dist}: ${fmt(crit)}` }]);
+        const critStr = Number.isFinite(crit) ? crit.toFixed(4) : "—";
+        return ok(
+          [{ label: "Critical value", value: critStr }],
+          [
+            {
+              title: "Critical value",
+              detail:
+                tail === "two-sided"
+                  ? `${dist}: upper α/2 = ${critStr}`
+                  : `${dist}: upper α = ${critStr}`,
+            },
+          ],
+        );
       }
 
       case "effect-size": {
@@ -1270,10 +1542,17 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         }
         const delta = Number(input.delta ?? input.effect ?? 0.5);
         const sd = Number(input.sd ?? 1);
-        const n = ((zA + zB) * sd / delta) ** 2;
+        if (!(delta > 0) || !(sd > 0)) throw new Error("SD and detectable difference must be positive.");
+        // Two-sample equal-n: n per group = 2 × ((zα/2 + zβ) σ / δ)²
+        const nPerGroup = 2 * (((zA + zB) * sd) / delta) ** 2;
         return ok(
-          [{ label: "n (approx per group)", value: Math.ceil(n) }],
-          [{ title: "Mean power n", detail: `n ≈ ${Math.ceil(n)}` }],
+          [{ label: "n (approx per group)", value: Math.ceil(nPerGroup) }],
+          [
+            {
+              title: "Two-sample mean power",
+              detail: `n per group ≈ 2·((zα/2+zβ)·σ/δ)² = ${Math.ceil(nPerGroup)}`,
+            },
+          ],
         );
       }
 
@@ -1369,9 +1648,17 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "dist-binom": {
+        const rawK = input.k ?? input.x;
+        if ([input.n, input.p, rawK].some((v) => v == null || String(v).trim() === "")) {
+          throw new Error("Enter k, n, and p.");
+        }
         const n = Number(input.n);
         const p = Number(input.p);
-        const k = Number(input.k ?? input.x);
+        const k = Number(rawK);
+        if (![n, p, k].every(Number.isFinite)) throw new Error("Enter valid numeric k, n, and p.");
+        if (!Number.isInteger(n) || n < 0) throw new Error("n must be a non-negative integer.");
+        if (!Number.isInteger(k) || k < 0 || k > n) throw new Error("k must be an integer between 0 and n.");
+        if (p < 0 || p > 1) throw new Error("p must be between 0 and 1.");
         return ok(
           [
             { label: "P(X=k)", value: fmt(jStat.binomial.pdf(k, n, p)) },
@@ -1417,13 +1704,27 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "dist-hyper": {
+        const rawK = input.k ?? input.x;
+        if ([input.N, input.K, input.n, rawK].some((v) => v == null || String(v).trim() === "")) {
+          throw new Error("Enter k, N, K, and n.");
+        }
         const N = Number(input.N);
         const K = Number(input.K);
         const n = Number(input.n);
-        const k = Number(input.k ?? input.x);
+        const k = Number(rawK);
+        if (![N, K, n, k].every(Number.isFinite)) throw new Error("Enter valid numeric k, N, K, and n.");
+        if (![N, K, n, k].every((v) => Number.isInteger(v) && v >= 0)) {
+          throw new Error("N, K, n, and k must be non-negative integers.");
+        }
+        if (K > N) throw new Error("K (success states) cannot exceed N.");
+        if (n > N) throw new Error("n (draws) cannot exceed N.");
+        if (k > n || k > K || n - k > N - K) {
+          throw new Error("k is outside the feasible range for these N, K, n.");
+        }
         const pmf =
           (jStat.combination(K, k) * jStat.combination(N - K, n - k)) /
           jStat.combination(N, n);
+        if (!Number.isFinite(pmf)) throw new Error("Could not compute hypergeometric probability for these inputs.");
         return ok([{ label: "P(X=k)", value: fmt(pmf) }], [{ title: "Hypergeometric", detail: `N=${N}, K=${K}, n=${n}` }]);
       }
 
@@ -1643,8 +1944,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         return ok([{ label: "Margin of error", value: fmt(r.moe) }], [{ title: "MoE", detail: `z* × SE = ${fmt(r.moe)}` }]);
       }
 
-      case "slr":
-      case "poly-reg": {
+      case "slr": {
         const { x, y } = parsePaired(input.data ?? "");
         if (x.length < 3) throw new Error("Paste paired x,y with at least 3 rows.");
         const r = simpleLinearRegression(x, y);
@@ -1662,6 +1962,43 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { title: "Fit", detail: `R²=${fmt(r.r2)}` },
           ],
           apaTest({ test: "Simple linear regression (slope)", statistic: "t", value: r.t, df: r.n - 2, p: r.p }),
+        );
+      }
+
+      case "poly-reg": {
+        const { x, y } = parsePaired(input.data ?? "");
+        if (x.length < 3) throw new Error("Paste paired x,y with at least 3 rows.");
+        const degree = Math.min(4, Math.max(2, Number(input.degree ?? 2) || 2));
+        const fit =
+          degree === 2 ? quadraticRegression(x, y) : polynomialRegression(x, y, degree);
+        const coeffs: number[] =
+          "coeffs" in fit && Array.isArray(fit.coeffs)
+            ? fit.coeffs
+            : [fit.a, fit.b, fit.c];
+        const coeffLabels = coeffs.map((c, i) => {
+          if (i === 0) return { label: "β₀ (intercept)", value: fmt(c) };
+          if (i === 1) return { label: "β₁ (x)", value: fmt(c) };
+          if (i === 2) return { label: "β₂ (x²)", value: fmt(c) };
+          return { label: `β${i} (x^${i})`, value: fmt(c) };
+        });
+        const terms = coeffs
+          .map((c, i) => {
+            if (i === 0) return fmt(c);
+            const pw = i === 1 ? "x" : `x^${i}`;
+            return `${fmt(c)}·${pw}`;
+          })
+          .join(" + ");
+        return ok(
+          [
+            { label: "Degree", value: degree },
+            ...coeffLabels,
+            { label: "R²", value: fmt(fit.r2) },
+            { label: "n", value: fit.n },
+          ],
+          [
+            { title: "Polynomial model", detail: `y = ${terms}` },
+            { title: "Fit", detail: `R²=${fmt(fit.r2)}` },
+          ],
         );
       }
 
@@ -1875,74 +2212,204 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         );
       }
 
-      case "km":
-      case "logrank":
-      case "cox": {
-        // time,event[,group]
-        const lines = (input.data ?? "")
-          .trim()
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter(Boolean);
-        const rows = lines.map((l) => {
-          const p = l.split(/[,;\t\s]+/);
-          return {
-            t: Number(p[0]),
-            e: Number(p[1] ?? 1),
-            g: p[2] ?? "A",
-          };
-        }).filter((r) => Number.isFinite(r.t));
+      case "km": {
+        const rows = parseSurvivalRows(input.data ?? "");
         if (rows.length < 2) throw new Error("Paste time,event rows (event 1=death/0=censor).");
-        rows.sort((a, b) => a.t - b.t);
-        let atRisk = rows.length;
-        let surv = 1;
-        const points: string[] = [];
-        for (const r of rows) {
-          if (r.e === 1) {
-            surv *= (atRisk - 1) / atRisk;
-            points.push(`t=${fmt(r.t)}: S=${fmt(surv)}`);
-          }
-          atRisk--;
+        const groups = [...new Set(rows.map((r) => r.g))];
+        const multi = groups.length > 1 && !(groups.length === 1 && groups[0] === "All");
+        if (!multi) {
+          const km = kaplanMeierForRows(rows);
+          const points = km.curve.map((pt) => `t=${fmt(pt.t)}: S=${fmt(pt.S)}`);
+          return ok(
+            [
+              { label: "n", value: km.n },
+              { label: "Events", value: km.events },
+              { label: "Final S(t)", value: fmt(km.finalS) },
+              { label: "Curve", value: points.slice(0, 12).join(" | ") || "No events" },
+            ],
+            [{ title: "Kaplan–Meier", detail: "Product-limit estimator" }],
+          );
         }
+        const fields: CalcResult["fields"] = [{ label: "Groups", value: groups.join(", ") }];
+        const steps: CalcResult["steps"] = [];
+        for (const g of groups) {
+          const km = kaplanMeierForRows(rows, g);
+          fields.push(
+            { label: `n (${g})`, value: km.n },
+            { label: `Events (${g})`, value: km.events },
+            { label: `S(${g})`, value: fmt(km.finalS) },
+          );
+          steps.push({
+            title: `Group ${g}`,
+            detail: km.curve
+              .slice(0, 8)
+              .map((pt) => `t=${fmt(pt.t)}: S=${fmt(pt.S)}`)
+              .join(" | "),
+          });
+        }
+        return ok(fields, steps);
+      }
+
+      case "logrank": {
+        const rows = parseSurvivalRows(input.data ?? "");
+        if (rows.length < 4) throw new Error("Paste time,event,group rows (≥2 per group).");
+        const lr = logRankTest(rows);
         return ok(
           [
+            { label: "Groups", value: lr.groups.join(", ") },
+            { label: "χ²", value: fmt(lr.chi2) },
+            { label: "df", value: lr.df },
+            { label: "p", value: fmtP(lr.p) },
             { label: "n", value: rows.length },
-            { label: "Events", value: rows.filter((r) => r.e === 1).length },
-            { label: "Final S(t)", value: fmt(surv) },
-            { label: "Curve", value: points.slice(0, 12).join(" | ") || "No events" },
           ],
-          [{ title: "Kaplan–Meier", detail: "Product-limit estimator" }],
+          [{ title: "Mantel–Cox log-rank", detail: "Compares survival distributions across groups" }],
+          apaTest({ test: "Log-rank", statistic: "χ²", value: lr.chi2, df: lr.df, p: lr.p }),
         );
       }
 
-      case "did":
-      case "iv":
-      case "rdd":
-      case "panel":
-      case "crossover":
-      case "factorial":
-      case "vintage": {
-        const m = parseMatrix(input.data ?? "");
-        if (!m.length) {
-          // param forms
-          if (engine === "did") {
-            const a = Number(input.treatPost);
-            const b = Number(input.treatPre);
-            const c = Number(input.ctrlPost);
-            const d = Number(input.ctrlPre);
-            const did = a - b - (c - d);
-            return ok([{ label: "DiD estimate", value: fmt(did) }], [{ title: "DiD", detail: `(Tpost−Tpre) − (Cpost−Cpre)` }]);
-          }
-          throw new Error("Provide data matrix or DiD cell means.");
-        }
-        const y = m.map((r) => r[0]);
+      case "cox": {
+        const rows = parseSurvivalRows(input.data ?? "");
+        if (rows.length < 4) throw new Error("Paste time,event,group rows for Cox covariate.");
+        const fit = coxFromRows(rows);
         return ok(
           [
-            { label: "n", value: m.length },
-            { label: "Outcome mean", value: fmt(mean(y)) },
-            { label: "Estimator", value: engine },
+            { label: "n", value: fit.n },
+            { label: "Covariate", value: fit.covariate },
+            { label: "β", value: fmt(fit.beta) },
+            { label: "SE(β)", value: fmt(fit.se) },
+            { label: "HR = exp(β)", value: fmt(fit.hr) },
+            { label: "z", value: fmt(fit.z) },
+            { label: "p", value: fmtP(fit.p) },
           ],
-          [{ title: engine, detail: "Summary statistics for pasted design matrix" }],
+          [{ title: "Cox PH (1 covariate)", detail: "Partial likelihood with Breslow ties" }],
+          apaTest({ test: "Cox proportional hazards", statistic: "z", value: fit.z, p: fit.p }),
+        );
+      }
+
+      case "factorial-design": {
+        const k = Math.max(1, Math.min(10, Math.floor(Number(input.n ?? input.k ?? 3))));
+        const runs = 2 ** k;
+        return ok(
+          [
+            { label: "Factors (k)", value: k },
+            { label: "Full factorial runs (2^k)", value: runs },
+            { label: "Half-fraction runs (2^(k−1))", value: Math.max(2, runs / 2) },
+          ],
+          [
+            {
+              title: "2^k factorial planner",
+              detail: `A full factorial with ${k} two-level factors needs ${runs} runs (not k!).`,
+            },
+          ],
+        );
+      }
+
+      case "did": {
+        const m = parseMatrix(input.data ?? "");
+        if (!m.length) {
+          const a = Number(input.treatPost);
+          const b = Number(input.treatPre);
+          const c = Number(input.ctrlPost);
+          const d = Number(input.ctrlPre);
+          const did = a - b - (c - d);
+          return ok([{ label: "DiD estimate", value: fmt(did) }], [{ title: "DiD", detail: `(Tpost−Tpre) − (Cpost−Cpre)` }]);
+        }
+        throw new Error("For matrix DiD, use cell-mean inputs (treat/control × pre/post).");
+      }
+
+      case "iv": {
+        const m = parseMatrix(input.data ?? "");
+        if (m.length < 3 || m[0].length < 3) throw new Error("Paste rows: y,x,z (outcome, endogenous, instrument).");
+        const y = m.map((r) => r[0]);
+        const x = m.map((r) => r[1]);
+        const z = m.map((r) => r[2]);
+        const iv = twoStageLS(y, x, z);
+        return ok(
+          [
+            { label: "IV estimate (β)", value: fmt(iv.beta) },
+            { label: "SE (approx)", value: fmt(iv.se) },
+            { label: "n", value: iv.n },
+            { label: "1st-stage slope (x~z)", value: fmt(iv.firstStageF) },
+          ],
+          [{ title: "2SLS", detail: "First stage x~z; second stage y~x̂" }],
+        );
+      }
+
+      case "rdd": {
+        const m = parseMatrix(input.data ?? "");
+        if (m.length < 4) throw new Error("Paste y,running per row (or y,running,treatment).");
+        const y = m.map((r) => r[0]);
+        const running = m.map((r) => (r.length >= 2 ? r[1] : 0));
+        const cutoff = Number(input.cutoff ?? "0");
+        const bwRaw = input.bandwidth;
+        const bw = bwRaw != null && bwRaw !== "" ? Number(bwRaw) : undefined;
+        const fit = rddLocalLinear(y, running, Number.isFinite(cutoff) ? cutoff : 0, bw);
+        return ok(
+          [
+            { label: "LATE (τ)", value: fmt(fit.late) },
+            { label: "SE (approx)", value: fmt(fit.se) },
+            { label: "Cutoff", value: fit.cutoff },
+            { label: "Bandwidth", value: fmt(fit.bandwidth) },
+            { label: "n (local)", value: fit.n },
+          ],
+          [{ title: "RDD local linear", detail: "y ~ treat + (x−c) + treat×(x−c) within bandwidth" }],
+        );
+      }
+
+      case "panel": {
+        const m = parseMatrix(input.data ?? "");
+        if (m.length < 4 || m[0].length < 3) throw new Error("Paste rows: y,x,entity (or y,x,id).");
+        const y = m.map((r) => r[0]);
+        const x = m.map((r) => r[1]);
+        const entity = m.map((r) => r[2]);
+        const fe = panelFixedEffects(y, x, entity);
+        return ok(
+          [
+            { label: "Within β (FE)", value: fmt(fe.beta) },
+            { label: "SE (approx)", value: fmt(fe.se) },
+            { label: "n", value: fe.n },
+            { label: "Entities", value: fe.entities },
+          ],
+          [{ title: "Fixed effects", detail: "Entity demeaned within estimator" }],
+        );
+      }
+
+      case "crossover": {
+        const { period1, period2, sequence } = parseCrossoverRows(input.data ?? "");
+        if (period1.length < 2) {
+          throw new Error("Paste subject,period1_y,period2_y,sequence (AB/BA) — one row per subject.");
+        }
+        const { effect, se, n } = crossoverTreatmentEffect(period1, period2, sequence);
+        return ok(
+          [
+            { label: "Treatment effect", value: fmt(effect) },
+            { label: "SE", value: fmt(se) },
+            { label: "n", value: n },
+          ],
+          [{ title: "2×2 crossover", detail: "Period contrast AB: p2−p1; BA: p1−p2" }],
+        );
+      }
+
+      case "vintage": {
+        const m = parseMatrix(input.data ?? "");
+        if (m.length < 3 || m[0].length < 3) throw new Error("Paste rows: cohort,age,rate (or vintage,month,value).");
+        const cohort = m.map((r) => String(r[0]));
+        const age = m.map((r) => r[1]);
+        const rate = m.map((r) => r[2]);
+        const v = vintageSummary(cohort, age, rate);
+        const preview = v.table
+          .slice(0, 10)
+          .map((row) => `${row.cohort} @ age ${row.age}: ${fmt(row.mean)} (n=${row.n})`)
+          .join(" | ");
+        return ok(
+          [
+            { label: "Cohorts", value: v.cohorts },
+            { label: "Distinct ages", value: v.ages },
+            { label: "Overall mean rate", value: fmt(v.overallMean) },
+            { label: "n rows", value: m.length },
+            { label: "Cohort×age means", value: preview || "—" },
+          ],
+          [{ title: "Vintage summary", detail: "Mean rate by cohort and age" }],
         );
       }
 
@@ -2008,7 +2475,26 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             [{ title: "Normal curve", detail: `N(${mu}, ${sd}²)` }],
           );
         }
-        if (engine === "chart-scatter" || engine === "chart-ba" || engine === "chart-slope") {
+        if (engine === "chart-ba") {
+          const { x, y } = parsePaired(input.data ?? "");
+          if (x.length < 2) throw new Error("Paste paired x,y data.");
+          const diffs = x.map((xi, i) => xi - y[i]);
+          const md = mean(diffs);
+          const sdD = stdev(diffs);
+          const loaLo = md - 1.96 * sdD;
+          const loaHi = md + 1.96 * sdD;
+          return ok(
+            [
+              { label: "n", value: x.length },
+              { label: "Mean diff", value: fmt(md) },
+              { label: "SD diff", value: fmt(sdD) },
+              { label: "LoA lower", value: fmt(loaLo) },
+              { label: "LoA upper", value: fmt(loaHi) },
+            ],
+            [{ title: "Bland–Altman", detail: "Mean of differences and limits of agreement" }],
+          );
+        }
+        if (engine === "chart-scatter" || engine === "chart-slope") {
           const { x, y } = parsePaired(input.data ?? "");
           if (x.length < 2) throw new Error("Paste paired x,y data.");
           return ok(
@@ -2018,7 +2504,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "Mean x", value: fmt(mean(x)) },
               { label: "Mean y", value: fmt(mean(y)) },
             ],
-            [{ title: "Bivariate summary", detail: "Ready for scatter / agreement plot" }],
+            [{ title: "Bivariate summary", detail: "Ready for scatter / slope plot" }],
           );
         }
         const data = needData(input, 1);

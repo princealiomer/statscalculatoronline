@@ -8,26 +8,10 @@ import { buildPageMetadata } from "@/lib/seo/meta";
 import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Statistics Calculator — Free Online (373+ Tools)",
+  title: "Statistics Calculator — Free Online Tools",
   description:
     "Free statistics calculator online for t-tests, SD, mean median mode, probability, and regression. Instant formulas, steps, and PDF export — no signup.",
   path: "/",
-  keywords: [
-    ...siteConfig.keywords,
-    "free statistics calculator",
-    "online statistics calculator",
-    "online stats calculator",
-    "stats calculator online",
-    "best statistics calculator online",
-    "calculator for statistics online",
-    "statistics online calculator",
-    "statscalculator",
-    "statistics+calculator",
-    "statulator",
-    "statuator",
-    "statcalc statistical calculators official website",
-    "stats kingdom statistics calculator official website",
-  ],
   brandMode: "none",
 });
 
@@ -42,7 +26,7 @@ const homeFaqs = [
   },
   {
     q: "Which statistics calculators are available?",
-    a: `This statistics calculator site hosts ${calculators.length}+ tools across ${categories.length} categories, including standard deviation, t-tests, percentage increase and difference, descriptive statistics, probability, regression, algebra, finance, and critical-value tables.`,
+    a: `The catalog lists ${calculators.length} calculators across ${categories.length} categories. Verified working tools include standard deviation, t-tests, mean/median/mode, probability, regression, algebra, finance, and critical-value tables; a few advanced methods stay offline for indexing until their engines pass QA.`,
   },
   {
     q: "How do I choose the right statistical test?",
@@ -126,10 +110,11 @@ export default function HomePage() {
               Free statistics calculator online for t-tests, SD, mean median mode, and more
             </h1>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--brand-ink-soft)] md:text-base">
-              {siteConfig.definitionAnswer}
+              {siteConfig.definitionAnswer} Start from the catalog, the statistical-test flowchart, or
+              popular tools such as the prime number checker, fraction calculator, and one-sample t-test.
             </p>
             <p className="mt-3 text-xs text-[var(--brand-ink-soft)]">
-              Last updated: {siteConfig.contentUpdated}
+              Site content baseline: {siteConfig.contentUpdated}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link

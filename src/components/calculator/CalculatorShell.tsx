@@ -69,8 +69,8 @@ export function CalculatorShell({ calculator }: { calculator: CalculatorDef }) {
           {answerBlock}
         </p>
         <p className="text-xs text-muted-foreground">
-          Free on Stats Calculator Online · Last updated {siteConfig.contentUpdated} · Formulas,
-          steps, FAQ, and PDF / Word / CSV exports included
+          Free on Stats Calculator Online · Formulas, steps, FAQ, and PDF / Word / CSV exports
+          included
         </p>
         <Alert>
           <AlertTitle>Free PDF reports</AlertTitle>

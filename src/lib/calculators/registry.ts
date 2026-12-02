@@ -1,10 +1,12 @@
 import type { CalculatorDef } from "./types";
 import { categories } from "./categories";
+import { FAIL_NOINDEX_SLUGS } from "./failTools";
 
 export { categories } from "./categories";
 export type { CategoryDef } from "./types";
+export { FAIL_NOINDEX_SLUGS } from "./failTools";
 
-export const calculators: CalculatorDef[] = [
+const calculatorDefs: CalculatorDef[] = [
   { category: "descriptive-statistics", slug: "mean-median-mode-calculator", title: "Mean Median Mode Calculator", description: "Calculate arithmetic mean, median, and mode", engine: "mean-median-mode" },
   { category: "descriptive-statistics", slug: "mode-calculator", title: "Mode Calculator", description: "Find the most frequent value(s) in a data set", engine: "mode-only" },
   { category: "descriptive-statistics", slug: "midhinge-calculator", title: "Midhinge Calculator", description: "Compute the midhinge (Q1 + Q3) / 2", engine: "midhinge" },
@@ -158,7 +160,7 @@ export const calculators: CalculatorDef[] = [
   { category: "experimental-design", slug: "ab-testing-calculator", title: "A/B Testing", description: "Compare conversion rates and lift", engine: "ab-test" },
   { category: "experimental-design", slug: "survey-sample-size-calculator", title: "Survey Sample Size", description: "Sample size for survey proportions", engine: "survey-n" },
   { category: "experimental-design", slug: "randomization-calculator", title: "Randomization", description: "Randomly assign units to arms", engine: "randomize" },
-  { category: "experimental-design", slug: "factorial-design-planner", title: "Factorial Design Planner", description: "Plan 2^k factorial experiments", engine: "factorial" },
+  { category: "experimental-design", slug: "factorial-design-planner", title: "Factorial Design Planner", description: "Plan 2^k factorial experiments", engine: "factorial-design" },
   { category: "experimental-design", slug: "crossover-design-calculator", title: "Crossover Design", description: "Analyze 2x2 crossover trials", engine: "crossover" },
   { category: "credit-analysis", slug: "vintage-analysis-calculator", title: "Vintage Analysis", description: "Cohort delinquency / vintage curves", engine: "vintage" },
 
@@ -451,6 +453,10 @@ export const calculators: CalculatorDef[] = [
   // Sampling
   { category: "experimental-design", slug: "sample-size-with-fpc-calculator", title: "Sample Size with FPC", description: "Survey n with finite population correction", engine: "stratified-n" },
 ];
+
+export const calculators: CalculatorDef[] = calculatorDefs.map((c) =>
+  FAIL_NOINDEX_SLUGS.has(c.slug) ? { ...c, noIndex: true } : c,
+);
 
 export const apHub = {
   category: "ap-statistics-calculators" as const,
