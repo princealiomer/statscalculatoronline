@@ -1,4 +1,4 @@
-import { mean, stdev } from "./descriptive";
+import { mean, stdev, variance } from "./descriptive";
 import { multipleLinearRegression, simpleLinearRegression } from "./regression";
 
 export function twoStageLS(y: number[], x: number[], z: number[]) {
@@ -116,6 +116,11 @@ export function parseCrossoverRows(
   return { period1, period2, sequence };
 }
 
+/**
+ * Hills–Armitage 2×2 crossover treatment effect:
+ * τ̂ = (δ̄_AB − δ̄_BA) / 2 where δ = period2 − period1,
+ * SE from pooled within-sequence variance of period differences.
+ */
 export function crossoverTreatmentEffect(
   period1: number[],
   period2: number[],
@@ -123,16 +128,25 @@ export function crossoverTreatmentEffect(
 ): { effect: number; se: number; n: number } {
   const n = Math.min(period1.length, period2.length, sequence.length);
   if (n < 2) throw new Error("Need at least 2 subjects.");
-  const contrasts: number[] = [];
+  const ab: number[] = [];
+  const ba: number[] = [];
   for (let i = 0; i < n; i++) {
     const seq = sequence[i].trim().toUpperCase();
-    if (seq === "AB") contrasts.push(period2[i] - period1[i]);
-    else if (seq === "BA") contrasts.push(period1[i] - period2[i]);
+    const delta = period2[i] - period1[i];
+    if (seq === "AB") ab.push(delta);
+    else if (seq === "BA") ba.push(delta);
     else throw new Error(`Sequence must be AB or BA (row ${i + 1}: ${sequence[i]}).`);
   }
-  const effect = mean(contrasts);
-  const sd = stdev(contrasts, true);
-  const se = sd / Math.sqrt(n);
+  if (ab.length < 1 || ba.length < 1) {
+    throw new Error("Need at least one subject in each of AB and BA.");
+  }
+  const effect = (mean(ab) - mean(ba)) / 2;
+  const df = ab.length + ba.length - 2;
+  const ss =
+    (ab.length > 1 ? variance(ab, true) * (ab.length - 1) : 0) +
+    (ba.length > 1 ? variance(ba, true) * (ba.length - 1) : 0);
+  const sp2 = df > 0 ? ss / df : 0;
+  const se = Math.sqrt((sp2 / 4) * (1 / ab.length + 1 / ba.length));
   return { effect, se, n };
 }
 

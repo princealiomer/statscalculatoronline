@@ -34,8 +34,8 @@ export default function AboutPage() {
           <p className="leading-relaxed text-muted-foreground">
             This site is published as <strong className="text-foreground">Stats Calculator Online</strong>{" "}
             at {siteConfig.domain}. Editorial review is attributed to {siteConfig.editor}. Priority
-            statistics pages cite open references; engines that fail method QA are kept available but
-            noindexed until they PASS—see{" "}
+            statistics pages cite open references. A short list of unfinished builders stays{" "}
+            <strong className="text-foreground">noindex</strong> until they PASS—see{" "}
             <Link href="/methodology" className="underline underline-offset-2 hover:text-foreground">
               Methodology
             </Link>

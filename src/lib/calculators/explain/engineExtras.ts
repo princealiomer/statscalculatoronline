@@ -282,7 +282,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "welch-anova": {
     overview:
-      "Welch ANOVA compares k group means without assuming equal variances. It adjusts the F statistic and denominator degrees of freedom when group spreads differ. If this page still reports a classic one-way F, treat results as provisional until Welch PASS QA.",
+      "Welch ANOVA compares k group means without assuming equal variances. It adjusts the F statistic and denominator degrees of freedom when group spreads differ.",
     formulas: [
       {
         label: "Welch weights",
@@ -293,7 +293,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "two-way-anova": {
     overview:
-      "Two-way ANOVA models two factors and their interaction on a continuous outcome. This page’s engine may currently fall back to a one-way layout—read the on-page method label and prefer a full two-factor tool when interaction contrasts matter.",
+      "Two-way ANOVA models two factors and their interaction on a continuous outcome. Paste y, FactorA, and FactorB rows to read main-effect and interaction F statistics.",
     formulas: [
       {
         label: "Two-factor model",
@@ -313,7 +313,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "rm-anova": {
     overview:
-      "Repeated-measures ANOVA tests within-subject factor levels on the same units. It accounts for dependence across repeated observations. Verify the method banner—stub engines may still print a between-subjects F.",
+      "Repeated-measures ANOVA tests within-subject factor levels on the same units. It accounts for dependence across repeated observations with a within-subjects error term.",
     formulas: [
       {
         label: "Within-subjects F (sketch)",
@@ -323,7 +323,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   ancova: {
     overview:
-      "ANCOVA adjusts group comparisons for a continuous covariate. Ideal ANCOVA estimates factor effects after linear control for the covariate. If the runner still returns plain ANOVA, label outputs as unadjusted until ANCOVA PASS.",
+      "ANCOVA adjusts group comparisons for a continuous covariate. Paste outcome, group, and covariate to estimate factor effects after linear control for the covariate.",
     formulas: [
       { label: "ANCOVA model", latex: "y_{ij}=\\mu+\\tau_i+\\beta(x_{ij}-\\bar{x})+\\varepsilon_{ij}" },
     ],
@@ -482,7 +482,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   levene: {
     overview:
-      "Levene’s test checks equality of variances across groups using absolute (or median-centered) deviations, making it more robust to non-normality than Bartlett’s test.",
+      "Brown–Forsythe (Levene) tests equality of variances across groups using absolute deviations from group medians, making it more robust to non-normality than Bartlett’s test.",
     formulas: [
       {
         label: "Levene W (sketch)",
@@ -762,7 +762,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "poly-reg": {
     overview:
-      "Polynomial regression extends linear regression with powers of x (x², x³, …). If the engine still fits only a straight line, treat higher-degree claims as unavailable until polynomial PASS QA.",
+      "Polynomial regression extends linear regression with powers of x (x², x³, …). The default runner fits a quadratic trend and reports β coefficients and residual diagnostics.",
     formulas: [
       {
         label: "Degree-2 model",

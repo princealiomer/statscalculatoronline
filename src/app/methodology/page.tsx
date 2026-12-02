@@ -50,11 +50,11 @@ export default function MethodologyPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
             <p>
-              If QA shows the runner does not match the page title (for example a two-way ANOVA that
-              still returns one-way F, or a chart URL that only draws a bar preview), the page stays
-              available for users but is{" "}
+              When a runner still does not match the page title (for example a chart builder that only
+              draws a generic preview), the page stays available but is{" "}
               <strong className="text-foreground">noindex</strong> and omitted from the XML sitemap
-              until it PASSes. Copy on those pages should describe the current behavior honestly.
+              until it PASSes. The current noindex list is short and maintained in code; copy on those
+              pages describes the live behavior honestly.
             </p>
           </CardContent>
         </Card>

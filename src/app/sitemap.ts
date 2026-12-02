@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/config/site";
 import { apHub, calculators, categories } from "@/lib/calculators/registry";
 
-/** Stable dates only — never bump these on routine deploys (fake freshness). */
+/** Stable dates only — bump CATALOG_BASE when a broad calculator rewrite ships. */
 const SITE_LAUNCH = new Date("2026-11-10T00:00:00.000Z");
-const CATALOG_BASE = new Date("2026-11-25T00:00:00.000Z");
+const CATALOG_BASE = new Date(`${siteConfig.contentUpdated}T00:00:00.000Z`);
 
 /** Only canonical, indexable HTML URLs — no redirects, no plain-text assets. */
 export default function sitemap(): MetadataRoute.Sitemap {

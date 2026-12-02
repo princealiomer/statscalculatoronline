@@ -71,7 +71,7 @@ const calculatorDefs: CalculatorDef[] = [
   { category: "hypothesis-testing", slug: "two-proportion-z-test-calculator", title: "Two-Proportion Z-Test", description: "Compare two proportions", engine: "two-prop-z" },
   { category: "hypothesis-testing", slug: "binomial-test-calculator", title: "Binomial Test", description: "Exact test for a binary proportion", engine: "binomial-test" },
   { category: "hypothesis-testing", slug: "mcnemars-test-calculator", title: "McNemar Test", description: "Paired binary proportions", engine: "mcnemar" },
-  { category: "hypothesis-testing", slug: "levenes-test-calculator", title: "Levene Test", description: "Test equality of variances", engine: "levene" },
+  { category: "hypothesis-testing", slug: "levenes-test-calculator", title: "Brown–Forsythe (Levene) Test", description: "Median-centered equality of variances", engine: "levene" },
   { category: "hypothesis-testing", slug: "normality-test-calculator", title: "Normality Test", description: "Jarque-Bera / normality diagnostics", engine: "normality" },
   { category: "hypothesis-testing", slug: "outlier-detection-calculator", title: "Outlier Calculator", description: "Grubbs test for outliers", engine: "outliers" },
   { category: "hypothesis-testing", slug: "permutation-test-calculator", title: "Permutation Test", description: "Resampling-based mean comparison", engine: "permutation" },

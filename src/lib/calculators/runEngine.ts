@@ -200,13 +200,13 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "n", value: data.length },
               { label: "Mean", value: fmt(m) },
               { label: "Median", value: fmt(med) },
-              { label: "Mode", value: modes.length ? modes.map(fmt).join(", ") : "No unique mode" },
+              { label: "Mode", value: modes.length ? modes.map((v) => fmt(v)).join(", ") : "No unique mode" },
             ],
             [
               { title: "Sort & count", detail: `n = ${data.length}` },
               { title: "Mean", detail: `Σx / n = ${fmt(m)}` },
               { title: "Median", detail: `Middle value = ${fmt(med)}` },
-              { title: "Mode", detail: modes.length ? `Most frequent: ${modes.join(", ")}` : "All frequencies equal" },
+              { title: "Mode", detail: modes.length ? `Most frequent: ${modes.map((v) => fmt(v)).join(", ")}` : "All frequencies equal" },
             ],
           );
         });
@@ -217,7 +217,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           return ok(
             [
               { label: "n", value: data.length },
-              { label: "Mode", value: modes.length ? modes.map(fmt).join(", ") : "No unique mode" },
+              { label: "Mode", value: modes.length ? modes.map((v) => fmt(v)).join(", ") : "No unique mode" },
               { label: "Number of modes", value: modes.length },
             ],
             [
@@ -225,7 +225,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               {
                 title: "Mode",
                 detail: modes.length
-                  ? `Most frequent value(s): ${modes.map(fmt).join(", ")}`
+                  ? `Most frequent value(s): ${modes.map((v) => fmt(v)).join(", ")}`
                   : "All values appear equally often — no unique mode",
               },
             ],
@@ -293,7 +293,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "Sum", value: fmt(d.sum) },
               { label: "Mean", value: fmt(d.mean) },
               { label: "Median", value: fmt(d.median) },
-              { label: "Mode", value: modes.length ? modes.map(fmt).join(", ") : "No unique mode" },
+              { label: "Mode", value: modes.length ? modes.map((v) => fmt(v)).join(", ") : "No unique mode" },
               { label: sample ? "SD (sample)" : "SD (population)", value: fmt(d.stdev) },
               { label: sample ? "Variance (sample)" : "Variance (population)", value: fmt(d.variance) },
             ],
@@ -323,7 +323,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "Sum", value: fmt(d.sum) },
               { label: "Mean", value: fmt(d.mean) },
               { label: "Median", value: fmt(d.median) },
-              { label: "Mode", value: d.mode.length ? d.mode.map(fmt).join(", ") : "No unique mode" },
+              { label: "Mode", value: d.mode.length ? d.mode.map((v) => fmt(v)).join(", ") : "No unique mode" },
               { label: "Midrange", value: fmt(d.midrange) },
               { label: sample ? "SD (sample)" : "SD (population)", value: fmt(d.stdev) },
               { label: sample ? "Variance (sample)" : "Variance (population)", value: fmt(d.variance) },
@@ -333,7 +333,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "IQR", value: fmt(d.iqr) },
               { label: "Lower fence", value: fmt(d.lowerFence) },
               { label: "Upper fence", value: fmt(d.upperFence) },
-              { label: "Outliers (IQR)", value: d.outliers.length ? d.outliers.map(fmt).join(", ") : "None" },
+              { label: "Outliers (IQR)", value: d.outliers.length ? d.outliers.map((v) => fmt(v)).join(", ") : "None" },
               { label: "Sum of squares SS", value: fmt(d.sumOfSquares) },
               { label: "Mean absolute deviation", value: fmt(d.mad) },
               { label: "Root mean square", value: fmt(d.rms) },
@@ -429,7 +429,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               { label: "Max", value: fmt(f.max) },
               { label: "Range", value: fmt(f.max - f.min) },
               { label: "IQR", value: fmt(f.q3 - f.q1) },
-              { label: "Outliers", value: fences.outliers.length ? fences.outliers.map(fmt).join(", ") : "None" },
+              { label: "Outliers", value: fences.outliers.length ? fences.outliers.map((v) => fmt(v)).join(", ") : "None" },
             ],
             [
               { title: "Order statistics", detail: "Sort data, then find min, Q1, median, Q3, max." },
@@ -867,9 +867,11 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         let title: string;
         let testName: string;
         let minP = 1;
+        let pairs: ReturnType<typeof scheffePostHoc> = [];
+        let statLetter = "t";
         if (engine === "scheffe") {
           const anova = oneWayAnova(groups);
-          const pairs = scheffePostHoc(groups, anova);
+          pairs = scheffePostHoc(groups, anova);
           minP = Math.min(...pairs.map((x) => x.p), anova.p);
           fields = [
             { label: "ANOVA F", value: fmt(anova.F) },
@@ -881,9 +883,10 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           ];
           title = "Scheffé post-hoc";
           testName = "Scheffé";
+          statLetter = "F";
         } else if (engine === "dunnett") {
           const anova = oneWayAnova(groups);
-          const pairs = dunnettPostHoc(groups, anova);
+          pairs = dunnettPostHoc(groups, anova);
           minP = Math.min(...pairs.map((x) => x.p), anova.p);
           fields = [
             { label: "ANOVA F", value: fmt(anova.F) },
@@ -896,7 +899,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           title = "Dunnett vs control";
           testName = "Dunnett";
         } else if (engine === "games-howell") {
-          const pairs = gamesHowellPostHoc(groups);
+          pairs = gamesHowellPostHoc(groups);
           minP = Math.min(...pairs.map((x) => x.p));
           fields = pairs.map((r) => ({
             label: `${labels[r.i]} vs ${labels[r.j]}`,
@@ -905,19 +908,28 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           title = "Games–Howell";
           testName = "Games–Howell";
         } else {
-          const pairs = dunnPostHoc(groups);
+          pairs = dunnPostHoc(groups);
           minP = Math.min(...pairs.map((x) => x.p));
           fields = pairs.map((r) => ({
             label: `${labels[r.i]} vs ${labels[r.j]}`,
-            value: `Δrank=${fmt(r.diff)}, z=${fmt(r.statistic)}, p=${fmtP(r.p)}`,
+            value: `Δrank=${fmt(r.diff)}, z=${fmt(r.statistic)}, p=${fmtP(r.p)} (Bonferroni)`,
           }));
-          title = "Dunn post-hoc";
+          title = "Dunn post-hoc (Bonferroni)";
           testName = "Dunn";
+          statLetter = "z";
         }
+        const topPair = pairs.reduce((a, b) => (a.p <= b.p ? a : b), pairs[0]);
         return ok(
           fields,
           [{ title, detail: `${testName} pairwise comparisons` }],
-          apaTest({ test: testName, statistic: "—", value: 0, p: minP }),
+          topPair
+            ? apaTest({
+                test: testName,
+                statistic: statLetter,
+                value: topPair.statistic,
+                p: minP,
+              })
+            : undefined,
         );
       }
 
@@ -1355,7 +1367,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
               return { label: `${l} median |dev|`, value: fmt(mad) };
             }),
           ],
-          [{ title: "Levene (median center)", detail: `W=${fmt(r.F)}` }],
+          [{ title: "Brown–Forsythe (median center)", detail: `W=${fmt(r.F)} on |x − median|` }],
           apaTest({ test: "Brown–Forsythe test", statistic: "W", value: r.F, df: `${r.dfb}, ${r.dfw}`, p: r.p }),
         );
       }
@@ -2095,7 +2107,10 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: `PC${i + 1} eigenvalue`, value: fmt(c.eigenvalue) },
             { label: `PC${i + 1} variance`, value: `${fmt(c.varianceExplained)}%` },
             { label: `PC${i + 1} cumulative`, value: `${fmt(c.cumulative)}%` },
-            { label: `PC${i + 1} loadings`, value: c.loadings.map(fmt).join(", ") },
+            {
+              label: `PC${i + 1} loadings`,
+              value: c.loadings.map((v) => Number(v).toFixed(3)).join(", "),
+            },
           ]),
           [
             {
@@ -2118,9 +2133,9 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             ...factors.flatMap((f, i) => [
               { label: `Factor ${i + 1} λ`, value: fmt(f.eigenvalue) },
               { label: `Factor ${i + 1} var %`, value: `${fmt(f.varianceExplained)}%` },
-              { label: `Factor ${i + 1} loadings`, value: f.loadings.map(fmt).join(", ") },
+              { label: `Factor ${i + 1} loadings`, value: f.loadings.map((v) => fmt(v)).join(", ") },
             ]),
-            { label: "Communalities", value: communalities.map(fmt).join(", ") },
+            { label: "Communalities", value: communalities.map((v) => fmt(v)).join(", ") },
           ],
           [
             {
@@ -2136,8 +2151,8 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const fit = cfaOneFactor(m);
         return ok(
           [
-            { label: "Factor loadings", value: fit.loadings.map(fmt).join(", ") },
-            { label: "Uniquenesses Ψ", value: fit.uniqueness.map(fmt).join(", ") },
+            { label: "Factor loadings", value: fit.loadings.map((v) => fmt(v)).join(", ") },
+            { label: "Uniquenesses Ψ", value: fit.uniqueness.map((v) => fmt(v)).join(", ") },
             { label: "RMSR", value: fmt(fit.rmsr) },
             { label: "χ² (residual approx)", value: fmt(fit.chi2) },
             { label: "df", value: fit.df },
@@ -2166,10 +2181,10 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           [
             { label: "Groups", value: fit.nGroups },
             { label: "Predictors", value: fit.p },
-            { label: "Discriminant weights", value: fit.weights.map(fmt).join(", ") },
+            { label: "Discriminant weights", value: fit.weights.map((v) => fmt(v)).join(", ") },
             ...fit.groupMeans.map((g) => ({
               label: `Group ${g.label} means`,
-              value: g.mean.map(fmt).join(", "),
+              value: g.mean.map((v) => fmt(v)).join(", "),
             })),
             { label: "Training accuracy", value: `${fmt(fit.accuracy * 100)}%` },
           ],

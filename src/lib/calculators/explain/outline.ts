@@ -1,5 +1,6 @@
 import type { CalculatorDef } from "@/lib/calculators/types";
 import { getCategory } from "@/lib/calculators/registry";
+import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
 import { siteConfig } from "@/config/site";
 import { getSlugGuide } from "./bySlug";
 import {
@@ -299,7 +300,7 @@ export function buildOutline(
   calc: CalculatorDef,
   guide: CalculatorGuideContent,
 ): CalculatorOutline {
-  const tool = calc.title;
+  const tool = calculatorDisplayTitle(calc);
   const cat = getCategory(calc.category);
   const catName = cat?.name ?? "this topic";
   const domain = domainFor(calc.category);
@@ -317,12 +318,17 @@ export function buildOutline(
 
   const problemSolved = guide.whenToUse || d.problemSolved;
   const whenToRely = guide.whenToUse || d.whenToRely;
-  // Prefer worked example as scenario when present — never generic "paste a clean numeric sample"
   const scenario = guide.example || d.scenario;
 
   const rawFormulas = uniqueFormulas(
     (guide.formulas?.length ? guide.formulas : []).filter((f) => !isGenericFormula(f)),
   );
+
+  const keyComponents = uniqueStrings([
+    ...d.keyComponents,
+    ...rawFormulas.slice(0, 3).map((f) => f.label),
+    ...(guide.howTo ?? []).slice(0, 2),
+  ]).slice(0, 5);
 
   const variableBreakdown = uniqueStrings([
     ...rawFormulas.slice(0, 4).map((f) => f.note || `${f.label}: matches the labeled inputs above.`),
@@ -345,15 +351,25 @@ export function buildOutline(
     ...d.uiHints,
   ]).slice(0, 5);
 
+  const howTo = guide.howTo ?? [];
+  const workflow = {
+    audit: howTo[0] || d.workflow.audit,
+    diagnose: howTo[1] || d.workflow.diagnose,
+    execute: howTo[2] || d.workflow.execute,
+    measure: howTo[3] || d.workflow.measure,
+  };
+
+  const firstSentence = definition.split(/(?<=\.)\s+/)[0]?.trim() || definition;
+
   return {
     toolName: tool,
     whatIs: {
       definition,
       problemSolved,
-      keyComponents: d.keyComponents,
+      keyComponents,
     },
     why: {
-      value: d.value,
+      value: d.value || firstSentence,
       withoutIt: d.withoutIt,
       whenToRely,
     },
@@ -376,7 +392,7 @@ export function buildOutline(
       hiddenWins: d.hiddenWins,
       impact: d.impact,
     },
-    workflow: d.workflow,
+    workflow,
     troubleshooting,
     benchmarks: d.benchmarks,
     integrations: d.integrations,

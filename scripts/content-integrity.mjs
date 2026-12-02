@@ -56,8 +56,43 @@ for (const calc of calculators) {
   if (meta.includes("…") && meta.length >= 150) {
     push(calc.slug, "META_TRUNCATED", meta);
   }
-  if (/enter the required inputs below/i.test(overview)) {
-    push(calc.slug, "PLACEHOLDER_DEF", overview.slice(0, 100));
+  if (
+    /enter the required inputs below/i.test(overview) ||
+    /fill the labeled fields, then review/i.test(overview) ||
+    /^use .+ when you need .+\. fill the labeled fields/i.test(overview)
+  ) {
+    push(calc.slug, "PLACEHOLDER_DEF", overview.slice(0, 120));
+  }
+
+  // Indexable pages must not advertise a stub/preview as the named tool
+  if (
+    !FAIL_NOINDEX_SLUGS.has(calc.slug) &&
+    /(while .+ (?:is )?in qa|until .+ pass qa|stub(?:bed)?|frequency-bar preview|do not (?:publish|cite|treat))/i.test(
+      overview,
+    )
+  ) {
+    push(calc.slug, "OVERPROMISE_INDEXED", overview.slice(0, 140));
+  }
+
+  // Intentional SERP metaTitle overrides are OK; only flag when H1 and title share almost no tokens
+  {
+    const display = calculatorDisplayTitle(calc);
+    const titleTokens = new Set(
+      calc.title
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((t) => t.length > 2 && t !== "calculator"),
+    );
+    const h1Tokens = display
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length > 2 && t !== "calculator" && t !== "online" && t !== "free");
+    const overlap = h1Tokens.filter((t) => titleTokens.has(t)).length;
+    if (titleTokens.size >= 2 && overlap === 0) {
+      push(calc.slug, "TITLE_H1_MISMATCH", `title="${calc.title}" h1="${display}"`);
+    }
   }
 
   // Tips mentioning fields not on the form

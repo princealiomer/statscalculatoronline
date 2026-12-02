@@ -76,8 +76,7 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
           Understanding &amp; Using {tool}
         </h2>
         <p className="max-w-3xl text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-          A practical guide for the free {tool} calculator: what it computes, when to use it, the
-          formula, how to enter inputs, and how to avoid common mistakes.
+          What {tool} computes, when to use it, the formula, and how to read the result.
         </p>
         <SectionNav tool={tool} hasFormulas={hasFormulas} hasReferences={hasReferences} />
         <p className="text-xs text-muted-foreground">
@@ -112,14 +111,16 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
             </CardHeader>
           </Card>
         </div>
-        <div className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold text-foreground">Key components</h4>
-          <ul className="list-disc pl-5 text-sm leading-relaxed text-muted-foreground">
-            {o.whatIs.keyComponents.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </div>
+        {o.whatIs.keyComponents.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <h4 className="text-sm font-semibold text-foreground">Key components</h4>
+            <ul className="list-disc pl-5 text-sm leading-relaxed text-muted-foreground">
+              {o.whatIs.keyComponents.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <section id="why" className="flex scroll-mt-24 flex-col gap-4">
@@ -128,14 +129,18 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
         </h3>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-(--card-spacing) text-[15px] leading-relaxed text-muted-foreground">
-            <p>
-              <span className="font-semibold text-foreground">Why it helps: </span>
-              {o.why.value}
-            </p>
-            <p>
-              <span className="font-semibold text-foreground">What goes wrong without it: </span>
-              {o.why.withoutIt}
-            </p>
+            {o.why.value ? (
+              <p>
+                <span className="font-semibold text-foreground">Why it helps: </span>
+                {o.why.value}
+              </p>
+            ) : null}
+            {o.why.withoutIt ? (
+              <p>
+                <span className="font-semibold text-foreground">What goes wrong without it: </span>
+                {o.why.withoutIt}
+              </p>
+            ) : null}
             <p>
               <span className="font-semibold text-foreground">When to use it: </span>
               {o.why.whenToRely}
@@ -144,31 +149,37 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
         </Card>
       </section>
 
-      <section id="how-used" className="flex scroll-mt-24 flex-col gap-4">
-        <h3 className="font-display text-xl text-foreground sm:text-2xl">
-          3. How Is {tool} Used? (Context &amp; Practical Applications)
-        </h3>
-        <div className="grid gap-3 md:grid-cols-3">
-          {o.howUsed.roles.map((r) => (
-            <Card key={r.role}>
-              <CardHeader>
-                <CardTitle className="text-sm">{r.role}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="list-disc pl-4 text-xs leading-relaxed text-muted-foreground">
-                  {r.uses.map((u) => (
-                    <li key={u}>{u}</li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-        <Alert>
-          <AlertTitle>Real-world scenario</AlertTitle>
-          <AlertDescription>{o.howUsed.scenario}</AlertDescription>
-        </Alert>
-      </section>
+      {(o.howUsed.roles.length > 0 || o.howUsed.scenario) && (
+        <section id="how-used" className="flex scroll-mt-24 flex-col gap-4">
+          <h3 className="font-display text-xl text-foreground sm:text-2xl">
+            3. How Is {tool} Used? (Context &amp; Practical Applications)
+          </h3>
+          {o.howUsed.roles.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-3">
+              {o.howUsed.roles.map((r) => (
+                <Card key={r.role}>
+                  <CardHeader>
+                    <CardTitle className="text-sm">{r.role}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="list-disc pl-4 text-xs leading-relaxed text-muted-foreground">
+                      {r.uses.map((u) => (
+                        <li key={u}>{u}</li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : null}
+          {o.howUsed.scenario ? (
+            <Alert>
+              <AlertTitle>Real-world scenario</AlertTitle>
+              <AlertDescription>{o.howUsed.scenario}</AlertDescription>
+            </Alert>
+          ) : null}
+        </section>
+      )}
 
       <section id="formula" className="flex scroll-mt-24 flex-col gap-4">
         <h3 className="font-display text-xl text-foreground sm:text-2xl">
@@ -207,19 +218,21 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
             </ul>
           </div>
         ) : null}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Worked example</CardTitle>
-            <CardDescription className="text-sm leading-relaxed">
-              {o.formula.sampleCalculation}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" size="sm" render={<a href="#calculator" />} nativeButton={false}>
-              Try this example in the calculator
-            </Button>
-          </CardContent>
-        </Card>
+        {o.formula.sampleCalculation ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Worked example</CardTitle>
+              <CardDescription className="text-sm leading-relaxed">
+                {o.formula.sampleCalculation}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" size="sm" render={<a href="#calculator" />} nativeButton={false}>
+                Try this example in the calculator
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
       </section>
 
       <section id="results-guide" className="flex scroll-mt-24 flex-col gap-4">
@@ -234,7 +247,7 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
             ))}
           </ul>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={`grid gap-4 ${o.results.hiddenWins.length ? "md:grid-cols-2" : ""}`}>
           <Alert variant="destructive">
             <AlertTitle>Common patterns &amp; red flags</AlertTitle>
             <AlertDescription>
@@ -245,16 +258,18 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
               </ul>
             </AlertDescription>
           </Alert>
-          <Alert>
-            <AlertTitle>Hidden wins</AlertTitle>
-            <AlertDescription>
-              <ul className="mt-2 list-disc pl-5">
-                {o.results.hiddenWins.map((h) => (
-                  <li key={h}>{h}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
+          {o.results.hiddenWins.length > 0 ? (
+            <Alert>
+              <AlertTitle>Hidden wins</AlertTitle>
+              <AlertDescription>
+                <ul className="mt-2 list-disc pl-5">
+                  {o.results.hiddenWins.map((h) => (
+                    <li key={h}>{h}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          ) : null}
         </div>
         <p className="text-sm leading-relaxed text-muted-foreground">
           <span className="font-semibold text-foreground">Impact assessment: </span>
@@ -336,26 +351,28 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
         </dl>
       </section>
 
-      <section id="benchmarks" className="flex scroll-mt-24 flex-col gap-3">
-        <h3 className="font-display text-xl text-foreground sm:text-2xl">
-          Practical contexts
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          How people typically use {tool} in different settings—starting guidance, not universal rules.
-        </p>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {o.benchmarks.map((b) => (
-            <li key={b.segment}>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">{b.segment}</CardTitle>
-                  <CardDescription className="text-sm leading-relaxed">{b.guidance}</CardDescription>
-                </CardHeader>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {o.benchmarks.length > 0 ? (
+        <section id="benchmarks" className="flex scroll-mt-24 flex-col gap-3">
+          <h3 className="font-display text-xl text-foreground sm:text-2xl">
+            Practical contexts
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            How people typically use {tool} in different settings—starting guidance, not universal rules.
+          </p>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {o.benchmarks.map((b) => (
+              <li key={b.segment}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-sm">{b.segment}</CardTitle>
+                    <CardDescription className="text-sm leading-relaxed">{b.guidance}</CardDescription>
+                  </CardHeader>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section id="integrations" className="flex scroll-mt-24 flex-col gap-3">
         <h3 className="font-display text-xl text-foreground sm:text-2xl">

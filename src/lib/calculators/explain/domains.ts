@@ -332,8 +332,9 @@ export type DomainSections = {
 };
 
 /**
- * Short UX shells only — SEO-length definition/scenario/example live in
- * bySlug / engineExtras / engineGuides so pages stop sharing 75%+ boilerplate.
+ * Minimal UX shells only. Long definitions / scenarios / FAQs must come from
+ * bySlug / engineExtras / engineGuides — domain text used to inflate every page
+ * to ~95% near-duplicate boilerplate.
  */
 export function sectionsForDomain(
   domain: Domain,
@@ -343,60 +344,29 @@ export function sectionsForDomain(
 ): DomainSections {
   const toolLower = tool.toLowerCase();
 
-  const roles: RoleUseCase[] = [
-    {
-      role: "Students",
-      uses: [`Check ${toolLower} homework against the on-page formula.`, "Show steps in a write-up."],
-    },
-    {
-      role: "Analysts & practitioners",
-      uses: [`Get a quick ${toolLower} result with transparent working.`, "Export notes when available."],
-    },
-    {
-      role: "Teachers",
-      uses: ["Demo a known example live.", "Point learners to related tools below."],
-    },
-  ];
-
   const base: DomainSections = {
-    problemSolved: `Get a clear ${toolLower} result from the inputs on this page.`,
-    keyComponents: [
-      `Inputs labeled for ${toolLower}`,
-      "On-page formula (when a closed form exists)",
-      "Step-by-step working after Calculate",
-    ],
-    value: `Use ${tool} when you need this specific computation with visible method—not a neighboring tool’s formula.`,
-    withoutIt: `Mixing methods or units without a checked ${toolLower} step leads to the wrong number in homework or reports.`,
+    problemSolved: `Use ${tool} when your question matches this page’s inputs.`,
+    keyComponents: [],
+    value: "",
+    withoutIt: "",
     whenToRely: `Use ${tool} when your question matches this page’s title and inputs.`,
-    roles,
-    scenario: `Enter the labeled inputs for ${tool}, click Calculate, then match the primary result to the formula cards when shown.`,
-    variableHints: [
-      "Match each symbol on the formula cards to the field labels above.",
-      "Keep units consistent across every numeric input.",
-    ],
-    sampleCalculation: `Enter a small known case for ${tool}, click Calculate, and confirm the on-screen result.`,
-    decoding: ["Read the primary result row first.", "Use secondary outputs only after the primary makes sense."],
-    redFlags: [
-      "Inputs that do not match the field labels or units.",
-      "Treating a neighboring tool’s formula as if it applied here.",
-    ],
-    hiddenWins: [
-      "Catching a unit or label mismatch before you reuse the number.",
-      "Matching a known example before a harder case.",
-    ],
-    impact: `Apply the ${tool} result only after the steps match the method you intended.`,
+    roles: [],
+    scenario: "",
+    variableHints: ["Keep units consistent across numeric inputs."],
+    sampleCalculation: "",
+    decoding: ["Read the primary result row first."],
+    redFlags: ["Inputs that do not match the field labels or units."],
+    hiddenWins: [],
+    impact: `Use the ${toolLower} result only after the on-page steps match the method you intended.`,
     workflow: {
-      audit: `Fill the required fields for ${tool}.`,
+      audit: "Fill the labeled fields.",
       diagnose: "If the result looks wrong, re-check units and required fields.",
       execute: "Use the primary result in your next step.",
       measure: "Re-run when any driving input changes.",
     },
-    benchmarks: [
-      { segment: "Homework", guidance: `Show inputs, formula, and the ${tool} result together.` },
-      { segment: "Reporting", guidance: "State units and assumptions next to the number." },
-    ],
-    integrations: [`Open a related ${catName} calculator below when you need a neighboring method.`],
-    uiHints: ["Use the calculator at the top of this page.", "Click Calculate after every input change you care about."],
+    benchmarks: [],
+    integrations: [`Browse related ${catName} tools below when you need a neighboring method.`],
+    uiHints: ["Use Sample data when available, then Calculate."],
   };
 
   switch (domain) {

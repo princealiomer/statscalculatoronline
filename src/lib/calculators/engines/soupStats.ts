@@ -446,7 +446,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
           { label: "Sum", value: fmt(sum(data)) },
           { label: "Mean", value: fmt(m) },
           { label: "Median", value: fmt(median(data)) },
-          { label: "Mode", value: mode(data).length ? mode(data).map(fmt).join(", ") : "No unique mode" },
+          { label: "Mode", value: mode(data).length ? mode(data).map((v) => fmt(v)).join(", ") : "No unique mode" },
         ],
         [{ title: "Mean", detail: `Σx / n = ${fmt(m)}` }],
       );

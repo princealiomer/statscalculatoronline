@@ -255,13 +255,13 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   if (["two-sample-t", "mann-whitney", "permutation", "ci-diff-means", "levene", "kruskal", "one-way-anova", "welch-anova", "tukey", "scheffe", "dunnett", "games-howell", "dunn", "two-way-anova", "three-way-anova", "rm-anova", "ancova", "manova"].includes(engine)) {
     const groupPlaceholders: Record<string, string> = {
       "two-way-anova":
-        "y, FactorA, FactorB — one row per observation\n82, A, Low\n77, A, High\n68, B, Low\n85, B, High",
+        "y, FactorA, FactorB — one row per observation (replicates per cell)\n10, A, X\n12, A, X\n20, A, Y\n22, A, Y\n14, B, X\n15, B, X\n30, B, Y\n32, B, Y",
       "three-way-anova":
-        "y, A, B, C — one row per observation\n5, A, X, 1\n6, A, Y, 1\n7, B, X, 2\n8, B, Y, 2",
+        "y, A, B, C — one row per observation (replicates per cell)\n10, A, X, L\n11, A, X, L\n14, A, X, H\n15, A, X, H\n20, B, Y, L\n21, B, Y, L\n28, B, Y, H\n29, B, Y, H",
       "rm-anova":
         "Subjects × conditions matrix (one row per subject)\n5, 6, 7\n6, 7, 8\n7, 8, 9\n8, 9, 10",
-      ancova: "y, group, covariate\n12, A, 40\n14, A, 42\n16, B, 38\n18, B, 41",
-      manova: "group, y1, y2, …\nA, 2.1, 3.2\nA, 2.3, 3.4\nB, 4.5, 5.1\nB, 4.8, 5.3",
+      ancova: "y, group, covariate\n12, A, 40\n14, A, 42\n13, A, 41\n16, B, 38\n18, B, 41\n17, B, 39\n15, C, 39\n17, C, 43\n16, C, 40",
+      manova: "group, y1, y2, …\nA, 2.1, 3.2\nA, 2.3, 3.4\nA, 2.0, 3.1\nB, 4.5, 5.1\nB, 4.8, 5.3\nB, 4.6, 5.0\nC, 3.0, 4.0\nC, 3.2, 4.2\nC, 2.9, 3.9",
     };
     const dataFieldForEngine: FieldDef = {
       ...groupsField,

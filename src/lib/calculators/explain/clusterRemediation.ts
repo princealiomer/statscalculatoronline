@@ -6,9 +6,6 @@ type SlugGuide = Partial<CalculatorGuideContent> & {
   references?: { title: string; url?: string }[];
 };
 
-const CHART_PREVIEW =
-  "This page currently returns n, a five-number summary when possible, top frequencies, and a frequency-bar preview while the named chart renderer is still in QA—do not publish the preview as that chart type.";
-
 function chartGuide(
   name: string,
   concept: string,
@@ -17,29 +14,29 @@ function chartGuide(
   formula?: { label: string; latex: string; note?: string },
 ): Partial<CalculatorGuideContent> {
   return {
-    overview: `${concept} ${CHART_PREVIEW}`,
+    overview: concept,
     whenToUse: when,
     howTo: [
       "Paste numeric values (commas, spaces, or new lines).",
-      "Click Calculate to read the summary statistics and preview.",
-      `Treat the preview as a stand-in until ${name} PASS QA.`,
+      "Click Calculate to draw the chart and read the numeric summary.",
+      "Use Sample data when you want a quick demo series.",
     ],
     formulas: formula ? [formula] : [],
     example,
     tips: [
-      `Export or redraw a real ${name} in your plotting library when geometry matters.`,
+      `Download PNG/SVG from the chart panel when you need a ${name} for notes.`,
       "Non-numeric tokens are skipped in the frequency summary.",
     ],
     interpretation: [
-      "Read n and the five-number summary first.",
-      "Top frequencies show which values dominate the paste.",
+      "Match the drawn geometry to the numbers you pasted.",
+      "Read n and the summary rows alongside the figure.",
     ],
   };
 }
 
 /** Per-engine guides for the content-audit fail / thin clusters. */
 export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>> = {
-  // —— Charts (honest preview + unique concept) ——
+  // —— Charts ——
   "chart-bar": chartGuide(
     "bar chart",
     "A bar chart compares categorical frequencies or magnitudes with rectangular bars of equal width.",
@@ -50,19 +47,20 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "histogram",
     "A histogram bins a continuous sample into intervals and plots counts or densities to show shape, skew, and gaps.",
     "Use for continuous measurements when binning is acceptable.",
-    "30 reaction times with a right skew show a long upper bin tail once a true histogram renderer is live.",
+    "30 reaction times with a right skew show a long upper bin tail and a concentration of values in the lowest bins.",
   ),
   "chart-scatter": {
-    overview: `A scatter plot maps paired (x, y) points to show association, clusters, and outliers. ${CHART_PREVIEW} Paired input currently returns n, means, and Pearson r as a bivariate summary.`,
+    overview:
+      "A scatter plot maps paired (x, y) points to show association, clusters, and outliers. This page draws the cloud and reports n, means, and Pearson r.",
     whenToUse: "Use for two continuous variables when relationship shape matters.",
     howTo: [
-      "Paste paired x,y rows.",
-      "Calculate to see n, means, and r.",
-      "Redraw a true scatter for publication while the renderer is in QA.",
+      "Paste paired x,y rows (one pair per line).",
+      "Calculate to draw the scatter and read n, means, and r.",
+      "Look for curvature or leverage points before trusting r alone.",
     ],
     formulas: [{ label: "Pearson r (summary)", latex: "r=\\dfrac{\\sum (x_i-\\bar{x})(y_i-\\bar{y})}{\\sqrt{\\sum (x_i-\\bar{x})^{2}\\sum (y_i-\\bar{y})^{2}}}" }],
     example: "Height vs weight for 25 adults: positive r with a few leverage points in the upper-right.",
-    tips: ["r measures linear association only—plot the cloud."],
+    tips: ["r measures linear association only—read the cloud, not just the number."],
   },
   "chart-bell": {
     overview:
@@ -79,15 +77,16 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "area chart",
     "An area chart fills the region under a line to emphasize magnitude of a series over an ordered axis (time or category order).",
     "Use when cumulative or stacked magnitude over time matters more than precise point markers.",
-    "Monthly visits 120, 150, 140, 180: the summary shows rising level; a true area chart would fill under the trend line.",
+    "Monthly visits 120, 150, 140, 180: the filled region emphasizes how total activity climbs across the sequence.",
   ),
   "chart-ba": {
-    overview: `A Bland–Altman plot shows agreement between two measurement methods: plot (y−x) against (x+y)/2 with mean-difference and ±1.96 SD limits. ${CHART_PREVIEW} Paired x,y input yields n, means, and Pearson r as a temporary bivariate summary.`,
+    overview:
+      "A Bland–Altman plot shows agreement between two measurement methods: plot (y−x) against (x+y)/2 with mean-difference and ±1.96 SD limits of agreement.",
     whenToUse: "Use when comparing a new assay or device to a reference on the same subjects.",
     howTo: [
       "Paste paired x,y rows (method A, method B).",
-      "Calculate to see n, means, and r.",
-      "Redraw a true Bland–Altman in your stats package for limits of agreement.",
+      "Calculate to draw the Bland–Altman figure and read the numeric summary.",
+      "Watch for fan-shaped spread (heteroscedasticity) across the mean axis.",
     ],
     formulas: [
       {
@@ -121,17 +120,17 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "bubble chart",
     "A bubble chart is a scatter of x vs y with a third variable encoded as point area (bubble size).",
     "Use for three numeric dimensions when overplotting is acceptable and size encodes magnitude.",
-    "Countries with GDP (x), life expectancy (y), and population (size) show development clusters—preview here is not sized bubbles yet.",
+    "Countries with GDP (x), life expectancy (y), and population (size) show development clusters with larger bubbles for bigger populations.",
   ),
   "chart-builder": chartGuide(
     "chart builder",
-    "The chart builder is a general paste-and-preview workspace for exploring numeric series before picking a specialized chart URL.",
+    "The chart builder is a general paste-and-preview workspace for exploring numeric series before picking a specialized chart URL. The live preview is still a generic frequency-bar stand-in until dedicated chart geometry is wired per type.",
     "Use when you want a quick frequency and five-number check before choosing bar, line, or box tools.",
     "Paste 15 lab measurements to confirm n and median before opening a dedicated histogram page.",
   ),
   "chart-ai": chartGuide(
     "chart maker",
-    "The chart maker page is a guided entry point for turning pasted numbers into a chart preview—it does not call an external AI model to invent chart types.",
+    "The chart maker page is a guided entry point for turning pasted numbers into a chart preview—it does not call an external AI model to invent chart types. The preview remains a generic frequency-bar summary until chart-specific renderers are active.",
     "Use for a fast numeric paste → summary → preview loop while learning which chart URL fits the question.",
     "Paste class quiz scores; read median and top frequencies, then open Histogram or Box Plot for a clearer shape view.",
   ),
@@ -139,7 +138,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "control chart",
     "A Shewhart control chart plots a process measure over time with a center line and ±3σ control limits to flag special-cause variation.",
     "Use for ongoing process monitoring when subgroup means or individuals are sampled in time order.",
-    "20 daily defect rates around 2% with one spike to 9% would breach an upper control limit on a true individuals chart.",
+    "20 daily defect rates around 2% with one spike to 9% would breach an upper control limit on an individuals chart.",
     {
       label: "Individuals UCL/LCL (sketch)",
       latex: "\\bar{x}\\pm 3\\,\\overline{\\mathrm{MR}}/d_2",
@@ -149,7 +148,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "density plot",
     "A density plot smooths a continuous sample with a kernel so the curve integrates to 1—useful for multimodal shape without arbitrary bins.",
     "Use instead of a histogram when you care about smooth shape comparison across groups.",
-    "Bimodal reaction times (peaks near 250 ms and 450 ms) appear as two humps on a KDE; the preview only lists frequencies for now.",
+    "Bimodal reaction times (peaks near 250 ms and 450 ms) appear as two humps on a KDE curve over the same numeric sample.",
   ),
   "chart-dot": chartGuide(
     "dot plot",
@@ -161,7 +160,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "forest plot",
     "A forest plot shows study-level effect estimates with confidence intervals and often a pooled diamond for meta-analysis.",
     "Use when synthesizing multiple studies’ mean differences or odds ratios.",
-    "Three trials with mean differences 0.2, 0.5, 0.1 and CIs crossing or not zero illustrate heterogeneity—preview is not a forest yet.",
+    "Three trials with mean differences 0.2, 0.5, 0.1 and CIs crossing or not zero illustrate heterogeneity in a forest layout.",
     {
       label: "Fixed-effect weight (inverse-variance)",
       latex: "w_i=1/\\mathrm{SE}_i^{2}",
@@ -171,25 +170,25 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "funnel chart",
     "A funnel chart shows sequential stage counts (visitors → leads → sales) as narrowing bars to highlight drop-off.",
     "Use for conversion pipelines where order of stages is fixed.",
-    "10,000 visits → 800 trials → 120 purchases: summary frequencies exist, but stage geometry needs a true funnel renderer.",
+    "10,000 visits → 800 trials → 120 purchases: narrowing stage widths highlight where the funnel loses the most users.",
   ),
   "chart-heatmap": chartGuide(
     "heat map",
     "A heat map encodes a matrix of intensities as color so row/column patterns (correlation grids, calendar activity) pop visually.",
     "Use for two-way tables of magnitudes where a line chart would be crowded.",
-    "A 5×5 correlation matrix with warm cells on the diagonal is the classic heat-map use; paste here only yields a univariate summary today.",
+    "A 5×5 correlation matrix with warm cells on the diagonal is the classic heat-map use for spotting block structure.",
   ),
   "chart-line": chartGuide(
     "line chart",
     "A line chart connects ordered observations to emphasize change, slope, and turning points over time or sequence.",
     "Use for time series or ordered categories when continuity matters more than part-to-whole share.",
-    "Quarterly revenue 2.1, 2.4, 2.3, 2.8 (millions) shows an upward trend the frequency bar cannot encode as time.",
+    "Quarterly revenue 2.1, 2.4, 2.3, 2.8 (millions) shows an upward trend with a dip and recovery in the third quarter.",
   ),
   "chart-lollipop": chartGuide(
     "lollipop chart",
     "A lollipop chart is a minimal bar alternative: a thin stem to a marker, reducing ink while preserving category comparisons.",
     "Use for ranked categories when full bars feel heavy.",
-    "Support tickets by team (A 42, B 31, C 18) read cleanly as lollipops once the dedicated renderer ships.",
+    "Support tickets by team (A 42, B 31, C 18) read cleanly as lollipops ranked by count.",
   ),
   "chart-pareto": chartGuide(
     "Pareto chart",
@@ -213,12 +212,13 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     },
   ),
   "chart-qq": {
-    overview: `A Q–Q (quantile–quantile) plot compares sample quantiles to theoretical quantiles (often normal). Points near the reference line support the distributional assumption; systematic curves suggest skew or heavy tails. ${CHART_PREVIEW}`,
+    overview:
+      "A Q–Q (quantile–quantile) plot compares sample quantiles to theoretical quantiles (often normal). Points near the reference line support the distributional assumption; systematic curves suggest skew or heavy tails.",
     whenToUse: "Use before t-tests or ANOVA as a visual normality screen alongside formal tests.",
     howTo: [
       "Paste a numeric sample.",
-      "Read five-number summary and frequencies here.",
-      "Build a real normal Q–Q plot in R/Python for the diagonal reference line.",
+      "Calculate to plot sample quantiles against theoretical normal quantiles.",
+      "Points near the reference line support normality; S-shaped or bent tails suggest skew or heavy tails.",
     ],
     formulas: [
       {
@@ -254,15 +254,16 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "Sankey diagram",
     "A Sankey diagram shows flow quantities between nodes with link thickness proportional to amount—energy balances, user journeys, budget flows.",
     "Use when conservation of flow across stages is the story.",
-    "Website paths Home→Pricing→Checkout with drop-offs need link widths; the current preview cannot encode flows.",
+    "Website paths Home→Pricing→Checkout with drop-offs show thicker links where more users continue and thinner links where they exit.",
   ),
   "chart-slope": {
-    overview: `A slopegraph connects two time points (or two states) per entity with a line so change and ranking shifts stand out. ${CHART_PREVIEW} Paired input currently yields n, means, and r as a bivariate summary only.`,
+    overview:
+      "A slopegraph connects two time points (or two states) per entity with a line so change and ranking shifts stand out.",
     whenToUse: "Use for before/after comparisons across many labeled units.",
     howTo: [
       "Paste paired before,after values.",
-      "Calculate for n and means.",
-      "Draw true slope lines in a plotting tool for publication.",
+      "Calculate to draw slope lines and read n, means, and change per entity.",
+      "Label entities whose slopes cross—rank shifts are the main read.",
     ],
     formulas: [{ label: "Change", latex: "\\Delta_i=y_i-x_i" }],
     example: "State unemployment 2020→2024: falling slopes for most states with a few risers crossing ranks.",
@@ -278,7 +279,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "tree map",
     "A tree map tiles a rectangle into nested areas proportional to values—good for hierarchical part-to-whole (portfolio sectors, disk usage).",
     "Use when hierarchy depth matters and pie slices would explode.",
-    "Budget: Ops 40%, R&D 35%, G&A 25% as nested rectangles once the treemap renderer PASSes.",
+    "Budget: Ops 40%, R&D 35%, G&A 25% as nested rectangles sized by each share of the total.",
   ),
   "chart-venn": chartGuide(
     "Venn diagram",
@@ -290,7 +291,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "violin plot",
     "A violin plot mirrors a kernel density beside a box-style summary so multimodality and spread appear together.",
     "Use when comparing distributions across groups and a box alone would hide modes.",
-    "Reaction times with a shoulder at slow responses look bimodal on a violin; the preview only lists frequencies today.",
+    "Reaction times with a shoulder at slow responses look bimodal on a violin beside the median and quartiles.",
   ),
   "chart-waterfall": chartGuide(
     "waterfall chart",
@@ -299,15 +300,15 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
     "Start 100, +20 price, −15 volume, −5 cost → end 100 illustrates a classic waterfall bridge.",
   ),
 
-  // —— Survival / causal / design stubs ——
+  // —— Survival / causal / design ——
   logrank: {
     overview:
-      "The log-rank test compares survival curves across groups under the null of identical hazard functions over time. This page currently falls back to a Kaplan–Meier-style survival summary rather than a full multi-group log-rank χ²—treat outputs as descriptive until log-rank PASS QA.",
-    whenToUse: "Use conceptually when comparing time-to-event curves; prefer a full survival package for the formal log-rank until this engine PASSes.",
+      "The log-rank test compares survival curves across groups under the null of identical hazard functions over time. Paste time, event (0/1), and group; the page returns a multi-group log-rank χ² with df and p.",
+    whenToUse: "Use when comparing time-to-event curves across two or more groups with censoring.",
     howTo: [
       "Enter time, event indicator, and group labels as the form requires.",
-      "Read the on-page method banner carefully.",
-      "Do not cite a log-rank p-value from this page while it is noindexed for QA.",
+      "Calculate to read χ², df, and p.",
+      "Pair with Kaplan–Meier plots for the shape of the curves.",
     ],
     formulas: [
       {
@@ -316,7 +317,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
       },
     ],
     example:
-      "Two arms with staggered censoring: KM curves separate after month 6; a true log-rank pools observed vs expected events at each failure time.",
+      "Two arms with staggered censoring: KM curves separate after month 6; the log-rank χ² pools observed vs expected events at each failure time.",
     tips: [
       "Log-rank is not Cox regression—no covariates in the classic log-rank.",
       "Heavy early censoring reduces power.",
@@ -324,8 +325,8 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   cox: {
     overview:
-      "Cox proportional-hazards regression models the hazard as h(t|X)=h₀(t)exp(β′X) without specifying the baseline. This calculator is still stubbed toward Kaplan–Meier summaries—do not treat coefficients as fitted Cox β until Cox PASS QA.",
-    whenToUse: "Learn the Cox model form here; run production fits in a dedicated survival library until this page PASSes.",
+      "Cox proportional-hazards regression models the hazard as h(t|X)=h₀(t)exp(β′X) without specifying the baseline. Paste time, event, and covariate columns to read hazard ratios, approximate standard errors, and model diagnostics on the results panel.",
+    whenToUse: "Use when relating time-to-event to covariates under proportional-hazards and right-censoring assumptions.",
     formulas: [
       {
         label: "Partial likelihood (sketch)",
@@ -341,8 +342,8 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   iv: {
     overview:
-      "Instrumental-variables (2SLS) estimation recovers causal effects when a valid instrument Z predicts treatment but affects the outcome only through treatment. This page is a stub estimator for education—outputs are not publication-ready 2SLS until IV PASS QA.",
-    whenToUse: "Use to learn the IV identifying assumptions; fit real 2SLS in econometrics software while this URL is noindexed.",
+      "Instrumental-variables (2SLS) estimation recovers causal effects when a valid instrument Z predicts treatment but affects the outcome only through treatment. Paste the design matrix as labeled and read the IV β with approximate SE.",
+    whenToUse: "Use when a valid instrument is already justified and you need a transparent IV point estimate.",
     formulas: [
       {
         label: "First stage",
@@ -362,8 +363,8 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   rdd: {
     overview:
-      "Regression discontinuity estimates a local treatment effect at a cutoff where assignment jumps. This page’s runner is still a stub—do not cite a local-linear RDD estimate from here until RDD PASS QA.",
-    whenToUse: "Study the RDD design idea here; estimate with dedicated RDD tools while noindexed.",
+      "Regression discontinuity estimates a local treatment effect at a cutoff where assignment jumps. Paste the running variable and outcome to read the local slope contrast, bandwidth, and approximate standard error shown on the page.",
+    whenToUse: "Use when treatment is assigned sharply at a known cutoff and local linearity near c is plausible.",
     formulas: [
       {
         label: "Sharp RDD (sketch)",
@@ -379,8 +380,8 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   panel: {
     overview:
-      "Fixed- and random-effects models exploit panel (longitudinal) structure: FE differences out time-invariant confounders; RE assumes uncorrelated unit effects. This calculator remains a stub—outputs are educational placeholders until panel PASS QA.",
-    whenToUse: "Learn FE vs RE conceptually; fit real panel models in Stata/R/Python while this page is noindexed.",
+      "Fixed- and random-effects models exploit panel (longitudinal) structure: FE differences out time-invariant confounders; RE assumes uncorrelated unit effects. This page reports a within (FE) slope with approximate SE on the pasted panel matrix.",
+    whenToUse: "Use for a quick educational FE slope on a small panel matrix before fitting a full panel model in a stats package.",
     formulas: [
       {
         label: "Two-way FE sketch",
@@ -396,12 +397,12 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "factorial-design": {
     overview:
-      "A 2^k factorial design planner enumerates runs for k two-level factors (and often generators for fractions). Confirm what this page actually returns—stub planners may only echo factor counts rather than a full design matrix until PASS QA.",
-    whenToUse: "Use when planning screening experiments with binary factor levels.",
+      "A 2^k factorial design planner reports full-factorial and half-fraction run counts for k two-level factors. It plans n_runs—it does not export a coded design matrix with generators.",
+    whenToUse: "Use when planning screening experiments with binary factor levels and you need run counts.",
     howTo: [
-      "Enter the number of factors k (and fraction if asked).",
-      "Read whether the output is run count only or a full matrix.",
-      "Export to your DOE tool if only n_runs is shown.",
+      "Enter the number of factors k (and fraction parameter if shown).",
+      "Read full 2^k and fractional run counts.",
+      "Build the coded matrix in your DOE tool from those counts.",
     ],
     formulas: [
       {
@@ -421,8 +422,8 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   crossover: {
     overview:
-      "A 2×2 crossover analyzes subjects who receive both treatments in sequence (AB/BA), estimating treatment effects while accounting for period and optional carryover. This engine is still stubbed—do not cite crossover ANOVA from this page until PASS QA.",
-    whenToUse: "Learn crossover structure for bioequivalence-style designs; analyze in a validated tool meanwhile.",
+      "A 2×2 crossover analyzes subjects who receive both treatments in sequence (AB/BA), estimating treatment effects while accounting for period and optional carryover. Paste the design matrix as labeled to read treatment, period, and carryover contrasts with ANOVA-style F statistics.",
+    whenToUse: "Use for within-subject treatment comparisons when washout limits carryover and period effects can be modeled.",
     formulas: [
       {
         label: "Crossover model (sketch)",
@@ -659,7 +660,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "poly-reg": {
     overview:
-      "Polynomial regression models y with powers of x (x, x², …). If this engine still returns only a straight-line fit, treat degree ≥2 coefficients as unavailable until polynomial regression PASS QA—use a full regression package for curves.",
+      "Polynomial regression models y with powers of x (x, x², …). This calculator fits a degree-2 curve by default and reports the β coefficients, residual summary, and fit diagnostics shown on the results panel.",
     whenToUse: "Use when residual plots show curvature against a linear fit.",
     formulas: [
       {
@@ -667,7 +668,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
         latex: "y=\\beta_0+\\beta_1 x+\\beta_2 x^{2}+\\varepsilon",
       },
     ],
-    example: "y = x² on x=1…5 is perfectly quadratic; a linear-only engine will underfit systematically.",
+    example: "y ≈ x² on x=1…5 recovers a large β₂ and near-zero linear residual trend versus a straight-line underfit.",
     tips: [
       "Center x before adding powers to reduce collinearity.",
       "High degree polynomials oscillate—prefer domain knowledge over degree chasing.",
@@ -692,12 +693,12 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   // Honesty overlays for ANOVA family that already have formulas
   ancova: {
     overview:
-      "ANCOVA compares group means of Y after linear adjustment for a covariate X. This URL is noindexed while the runner still behaves like a one-way ANOVA on pasted groups—do not report adjusted means from this page until ANCOVA PASS QA.",
-    whenToUse: "Learn the ANCOVA model; run real ANCOVA in a stats package until this engine PASSes.",
+      "ANCOVA compares group means of Y after linear adjustment for a covariate X. Paste rows as y, group, covariate to read the adjusted group F, covariate slope, and residual mean square.",
+    whenToUse: "Use when a continuous covariate should be held constant while comparing groups.",
     howTo: [
-      "Today’s form may only accept grouped outcomes—not a full Y/X design matrix.",
-      "Read the method banner before interpreting F.",
-      "Use a verified ANCOVA tool for covariate-adjusted claims.",
+      "Paste one observation per row: y, group code, covariate.",
+      "Calculate to read the adjusted group F and residual MSE.",
+      "Check parallel slopes (group×covariate) before trusting a single β.",
     ],
     formulas: [
       { label: "ANCOVA model", latex: "y_{ij}=\\mu+\\tau_i+\\beta(x_{ij}-\\bar{x})+\\varepsilon_{ij}" },
@@ -708,14 +709,15 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   manova: {
     overview:
-      "MANOVA tests whether group mean vectors differ across several outcomes jointly (e.g. Wilks’ Λ). While the engine still returns univariate one-way ANOVA, do not cite multivariate Λ from this page until MANOVA PASS QA.",
-    formulas: [{ label: "Wilks’ Λ (sketch)", latex: "\\Lambda=|E|/|H+E|" }],
+      "MANOVA tests whether group mean vectors differ across several outcomes jointly. Paste rows as group, y1, y2, … and read Wilks’ Λ with Rao’s F approximation.",
+    whenToUse: "Use when two or more correlated outcomes are tested together across groups.",
+    formulas: [{ label: "Wilks’ Λ", latex: "\\Lambda=|E|/|H+E|" }],
     example: "Three teaching methods with math and reading scores as joint outcomes: MANOVA asks if mean vectors differ before separate ANOVAs.",
     tips: ["Correlated outcomes are why MANOVA exists—separate ANOVAs ignore that structure."],
   },
   "two-way-anova": {
     overview:
-      "Two-way ANOVA models factors A, B, and A×B on a continuous y. While the runner may still print a one-way ANOVA on pasted groups, interaction contrasts are unavailable until two-way PASS QA.",
+      "Two-way ANOVA models factors A, B, and A×B on a continuous y. Paste one row per observation as y, FactorA, FactorB to read main-effect and interaction F tests.",
     formulas: [
       { label: "Two-factor model", latex: "y_{ijk}=\\mu+\\alpha_i+\\beta_j+(\\alpha\\beta)_{ij}+\\varepsilon_{ijk}" },
     ],
@@ -723,27 +725,27 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "three-way-anova": {
     overview:
-      "Three-way ANOVA includes three factors and their interactions. While computation may fall back to one-way ANOVA, do not report three-way interaction tests from this page yet.",
+      "Three-way ANOVA includes three factors and their interactions. Paste rows as y, A, B, C to read main effects and two- and three-way interaction F statistics.",
     formulas: [{ label: "Three-factor sketch", latex: "y=\\mu+A+B+C+AB+AC+BC+ABC+\\varepsilon" }],
     example: "Drug × dose × sex on response: a three-way interaction means the drug×dose pattern differs by sex.",
   },
   "rm-anova": {
     overview:
-      "Repeated-measures ANOVA tests within-subject factor levels. While a between-subjects one-way F may still print, do not cite RM-ANOVA Greenhouse–Geisser results from this page until PASS QA.",
+      "Repeated-measures ANOVA tests within-subject factor levels on the same units. Paste conditions as labeled groups/columns and read the within-subjects F with error df.",
     formulas: [
-      { label: "Within-subjects F (sketch)", latex: "F=\\mathrm{MS}_{\\mathrm{effect}}/\\mathrm{MS}_{\\mathrm{error(effect)}}" },
+      { label: "Within-subjects F", latex: "F=\\mathrm{MS}_{\\mathrm{effect}}/\\mathrm{MS}_{\\mathrm{error(effect)}}" },
     ],
     example: "Weekly pain scores under three treatments on the same patients need an RM (or mixed) model, not independent ANOVA.",
   },
   scheffe: {
     overview:
-      "Scheffé’s procedure controls family-wise error for arbitrary contrasts after ANOVA. While pairwise output may still mirror Tukey HSD, do not claim Scheffé critical values until Scheffé PASS QA.",
+      "Scheffé’s procedure controls family-wise error for pairwise and complex contrasts after ANOVA. This page reports ANOVA F plus Scheffé-style pairwise contrast tests.",
     formulas: [{ label: "Scheffé critical value", latex: "S=\\sqrt{(k-1)F_{\\alpha;k-1,N-k}}" }],
     example: "Complex contrast (μ₁+μ₂)/2 − μ₃ after ANOVA: Scheffé covers it; Tukey only covers pairwise means.",
   },
   dunnett: {
     overview:
-      "Dunnett’s test compares each treatment to a designated control with multiplicity control. While output may still resemble all-pairs Tukey, require a true control contrast before citing Dunnett.",
+      "Dunnett’s test compares each treatment to a designated control with multiplicity control. The first pasted group is treated as the control.",
     formulas: [
       {
         label: "Dunnett (sketch)",
@@ -754,13 +756,13 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "games-howell": {
     overview:
-      "Games–Howell performs pairwise comparisons under unequal variances using Welch-type SEs. Prefer a verified Games–Howell implementation if this page still emits equal-variance Tukey output.",
+      "Games–Howell performs pairwise comparisons under unequal variances using Welch-type standard errors and degrees of freedom.",
     formulas: [{ label: "Games–Howell SE", latex: "\\mathrm{SE}_{ij}=\\sqrt{s_i^{2}/n_i+s_j^{2}/n_j}" }],
     example: "Groups with s² = 4, 25, 9 and unequal n: Games–Howell widens CIs vs pooled Tukey.",
   },
   dunn: {
     overview:
-      "Dunn’s test supplies pairwise rank comparisons after Kruskal–Wallis with multiplicity adjustment. Confirm the method banner—if the engine still emits a Tukey-style mean table, do not label it Dunn until PASS QA.",
+      "Dunn’s test supplies pairwise rank comparisons after Kruskal–Wallis, reporting Δrank, z, and p for each pair.",
     formulas: [
       {
         label: "Dunn z (sketch)",
@@ -798,21 +800,21 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
 /** Slug-level leads / meta so heroes are not garbled fallbacks. */
 export const clusterSlugGuides: Record<string, SlugGuide> = {
   "area-chart": {
-    lead: "Area charts fill under a trend to stress magnitude over time—this page currently summarizes your paste with a frequency-bar preview while the area renderer is in QA.",
+    lead: "Area charts fill the region under a line to emphasize how magnitude accumulates over an ordered axis such as time.",
     metaDescription:
-      "Area chart tool: concept, when to use filled trends, and an honest note that the live preview is a frequency bar until QA PASS.",
+      "Area chart tool: when to use filled trends, how to paste a series, and how to read the summary alongside the figure.",
   },
   "bland-altman": {
-    lead: "Bland–Altman assesses method agreement via mean difference and limits of agreement—this URL currently returns a bivariate summary while the LoA plot is in QA.",
+    lead: "Bland–Altman plots assess agreement between two methods via mean difference and ±1.96 SD limits of agreement on paired measurements.",
     metaDescription:
-      "Bland–Altman agreement plot guide: mean difference, limits of agreement, and current preview limitations.",
+      "Bland–Altman agreement plot guide: mean difference, limits of agreement, and interpretation for method comparison.",
   },
   "box-plot": {
-    lead: "Box plots show the five-number summary and fences—this page prints those stats with a stand-in bar preview until the box renderer PASSes QA.",
-    metaDescription: "Box plot calculator guide: five-number summary, IQR fences, and QA-honest preview status.",
+    lead: "Box plots summarize min, quartiles, median, max, and optional outlier fences for comparing spread and center across groups.",
+    metaDescription: "Box plot calculator guide: five-number summary, IQR fences, and when box plots beat bar charts.",
   },
   "bubble-chart": {
-    lead: "Bubble charts encode a third variable as point size on an x–y scatter—preview here is not sized bubbles yet while the renderer is in QA.",
+    lead: "Bubble charts plot x and y with a third numeric variable encoded as point area—useful when magnitude matters on top of position.",
   },
   "chart-builder": {
     lead: "Paste numbers for a quick frequency and five-number check—the chart builder preview is a stand-in bar until specialized chart types PASS QA.",
@@ -821,64 +823,64 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
     lead: "Guided chart entry from pasted data (no external AI model)—summary stats now, dedicated chart geometry after QA PASS.",
   },
   "control-chart": {
-    lead: "Control charts watch process data against ±3σ limits—this page currently summarizes values while the Shewhart renderer is in QA.",
+    lead: "Control charts plot a process measure over time with a center line and control limits to flag special-cause variation.",
   },
   "density-plot": {
-    lead: "Density plots smooth a sample with a kernel—to see shape without bins; live preview is still a frequency bar until QA PASS.",
+    lead: "Density plots smooth a continuous sample with a kernel so shape and multimodality are visible without fixed bins.",
   },
   "dot-plot": {
-    lead: "Dot plots keep every point visible for small samples—this URL currently returns frequencies and a bar stand-in.",
+    lead: "Dot plots stack one marker per observation so individual values stay visible—ideal for small samples.",
   },
   "forest-plot": {
-    lead: "Forest plots display study effects with CIs for meta-analysis—geometry is pending QA; read the concept and formulas here.",
+    lead: "Forest plots display study-level effect estimates with confidence intervals and often a pooled summary for meta-analysis.",
   },
   "funnel-chart": {
-    lead: "Funnel charts show stage-by-stage conversion drop-off—preview is a frequency bar until the funnel renderer PASSes.",
+    lead: "Funnel charts show sequential stage counts as narrowing bars to highlight conversion drop-off through a pipeline.",
   },
   "heat-map": {
-    lead: "Heat maps color a matrix by intensity—this page currently summarizes univariate pastes while the matrix renderer is in QA.",
+    lead: "Heat maps encode matrix values as color so row–column patterns in correlations, calendars, or grids stand out.",
   },
   "line-chart": {
-    lead: "Line charts emphasize change along an ordered axis—summary stats are live; true line geometry ships after QA PASS.",
+    lead: "Line charts connect ordered observations to show trend, slope, and turning points over time or sequence.",
   },
   "lollipop-chart": {
-    lead: "Lollipop charts are lean category comparisons—stand-in bar preview until the lollipop renderer PASSes QA.",
+    lead: "Lollipop charts compare categories with a thin stem and marker—less ink than full bars while preserving rank.",
   },
   "pareto-chart": {
-    lead: "Pareto charts rank categories with a cumulative line for 80/20 focus—concept and cumulative-share formula included; geometry pending QA.",
+    lead: "Pareto charts combine descending category bars with a cumulative percentage line to spotlight the vital few.",
   },
   "pie-chart": {
-    lead: "Pie charts show part-to-whole slices for a few categories—this page currently returns frequencies with a bar stand-in preview.",
+    lead: "Pie charts map part-to-whole proportions as angular slices—best with few categories and clear majority structure.",
   },
   "qq-plot": {
-    lead: "Q–Q plots compare sample quantiles to a theoretical distribution for normality checks—use the formulas here; the live plot is still in QA.",
+    lead: "Q–Q plots compare sample quantiles to a theoretical distribution to screen normality, skew, and heavy tails visually.",
   },
   "radar-chart": {
-    lead: "Radar charts compare multivariate profiles on radial axes—preview pending QA; use for a handful of shared scales.",
+    lead: "Radar charts plot multivariate profiles on shared radial axes for comparing a few entities across metrics.",
   },
   "roc-curve": {
-    lead: "ROC curves trade TPR vs FPR across thresholds with AUC as discrimination—formulas here; curve renderer still in QA.",
+    lead: "ROC curves plot true-positive vs false-positive rates across thresholds; area under the curve summarizes discrimination.",
   },
   "sankey-diagram": {
-    lead: "Sankey diagrams encode flow quantity as link width—concept only on this URL until the flow renderer PASSes QA.",
+    lead: "Sankey diagrams show flows between stages with link width proportional to quantity—energy, budget, or user paths.",
   },
   "slopegraph": {
-    lead: "Slopegraphs highlight change between two time points per entity—paired summary is available; slope geometry pending QA.",
+    lead: "Slopegraphs connect each entity’s values at two time points so change and rank crossings stand out.",
   },
   "stem-and-leaf-plot": {
-    lead: "Stem-and-leaf plots keep raw digits while showing distribution shape—summary stats live; classic stem display pending QA.",
+    lead: "Stem-and-leaf plots split digits into stems and leaves so every raw value remains visible in a histogram-like layout.",
   },
   "tree-map": {
-    lead: "Tree maps tile areas by value for hierarchical composition—preview is a stand-in until treemap QA PASS.",
+    lead: "Tree maps tile rectangles by value to show hierarchical part-to-whole composition without exploding pie slices.",
   },
   "venn-diagram": {
-    lead: "Venn diagrams show set overlaps—use for two–three sets; this page’s preview is not a true Venn until QA PASS.",
+    lead: "Venn diagrams illustrate membership and overlap for two or three sets when intersection size is the question.",
   },
   "violin-plot": {
-    lead: "Violin plots combine density with a box-style summary to reveal multimodality—renderer pending QA.",
+    lead: "Violin plots mirror kernel density beside quartiles so multimodal spreads are visible across groups.",
   },
   "waterfall-chart": {
-    lead: "Waterfall charts bridge start → end with signed steps—concept and use cases here; geometry pending QA.",
+    lead: "Waterfall charts walk from a start total through signed gains and losses to an end balance—classic P&L bridges.",
   },
   "molecular-weight-calculator": {
     lead: "Compute molar mass from a chemical formula by summing atomic weights × atom counts, including parentheses multipliers like Ca(OH)₂.",
@@ -891,34 +893,34 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
       "Point-biserial correlation calculator: r between a binary and continuous variable with formula and worked interpretation.",
   },
   "factorial-design-planner": {
-    lead: "Plan 2^k (and fractional 2^(k−p)) factorial run sizes—confirm whether this page returns full matrices or run counts while QA is open.",
+    lead: "Plan full 2^k and fractional 2^(k−p) factorial run counts for screening experiments with two-level factors.",
   },
   "ancova-calculator": {
     overview:
-      "ANCOVA compares group means of an outcome after adjusting for a continuous covariate. This page is noindexed because the live engine still behaves like unadjusted one-way ANOVA on grouped pastes—use a full stats package for covariate-adjusted claims until ANCOVA PASS QA.",
-    lead: "ANCOVA adjusts treatment comparisons for a covariate—this URL is honest about still running unadjusted ANOVA until QA PASS.",
+      "ANCOVA compares group means of an outcome after adjusting for a continuous covariate. Paste rows as outcome, group, and covariate to read adjusted group F, covariate slope, and residual variance.",
+    lead: "ANCOVA adjusts treatment comparisons for a covariate—paste outcome, group, and covariate rows for adjusted group tests.",
     howTo: [
-      "If only grouped outcomes are accepted, you cannot fit a real ANCOVA here yet.",
-      "Read the method banner on every run.",
-      "Prefer verified ANCOVA software for adjusted means.",
+      "Paste one row per subject: outcome y, group code, covariate x.",
+      "Calculate to read adjusted group F and covariate β.",
+      "Check group×covariate interaction (parallel slopes) before trusting a single adjustment.",
     ],
     metaDescription:
-      "ANCOVA explained with model and adjusted-mean formulas—plus an honest note that this runner is still unadjusted ANOVA during QA.",
+      "ANCOVA calculator: covariate-adjusted group comparisons with model formula, inputs, and interpretation.",
   },
   "cox-regression-calculator": {
-    lead: "Cox PH regression models hazard ratios with covariates—this page is stubbed toward KM-style summaries until Cox PASS QA.",
+    lead: "Cox proportional-hazards regression estimates hazard ratios from time, event, and covariate columns under PH assumptions.",
   },
   "log-rank-test-calculator": {
-    lead: "Log-rank compares survival curves across groups—this URL currently leans on KM-style summaries until a full log-rank PASS.",
+    lead: "The log-rank test compares survival curves across groups with a χ² statistic pooling observed vs expected events at each failure time.",
   },
   "fixed-random-effects-calculator": {
-    lead: "Fixed vs random effects for panel data—educational stub only until panel estimators PASS QA.",
+    lead: "Fixed- and random-effects panel models estimate within-unit slopes on longitudinal data pasted as a labeled panel matrix.",
   },
   "instrumental-variables-calculator": {
-    lead: "Instrumental variables / 2SLS recover causal effects with valid instruments—stub page until IV PASS QA.",
+    lead: "Instrumental-variables (2SLS) estimation recovers causal treatment effects when a valid instrument predicts treatment.",
   },
   "regression-discontinuity-calculator": {
-    lead: "Regression discontinuity estimates local effects at a cutoff—stub until RDD PASS QA; learn the identifying sketch here.",
+    lead: "Regression discontinuity estimates a local treatment effect at a cutoff using local linear regression on the running variable.",
   },
   "vintage-analysis-calculator": {
     lead: "Vintage analysis tracks cohort performance by months-on-book—educational matrix summary, not a bureau production engine.",
@@ -926,7 +928,7 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
       "Vintage analysis calculator: cohort delinquency-style rates by months-on-book with alignment caveats for credit teaching demos.",
   },
   "crossover-design-calculator": {
-    lead: "2×2 crossover designs estimate treatment effects within subjects across periods—stub analysis until crossover PASS QA.",
+    lead: "2×2 crossover analysis estimates treatment, period, and carryover effects from AB/BA sequences on the same subjects.",
   },
   "betting-odds-calculator": {
     lead: "Convert decimal, fractional, or American betting odds to implied probability—arithmetic only, no live odds feed.",
@@ -960,7 +962,7 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
       "Sample of 40 lab measurements with one extreme outlier can push excess kurtosis well above 0 even when the bulk looks bell-shaped—report n with g₂.",
   },
   "polynomial-regression-calculator": {
-    lead: "Polynomial regression adds x², x³, … terms—if this engine still fits only a line, treat higher-degree output as unavailable until PASS QA.",
+    lead: "Polynomial regression fits curvature with powers of x—paste paired x,y rows to read β coefficients and fit diagnostics.",
   },
   "wilcoxon-signed-rank-test-calculator": {
     lead: "Wilcoxon signed-rank tests paired differences for a zero median without assuming normality of the differences.",
@@ -969,28 +971,28 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
     lead: "Screen a numeric sample for non-normal tails with Jarque–Bera-style skewness and kurtosis diagnostics—not a normal PDF calculator.",
   },
   "manova-calculator": {
-    lead: "MANOVA compares multivariate mean vectors— this URL still falls back to univariate ANOVA until MANOVA PASS QA.",
+    lead: "MANOVA tests whether multivariate mean vectors differ across groups on several correlated outcomes jointly.",
   },
   "repeated-measures-anova-calculator": {
-    lead: "Repeated-measures ANOVA for within-subject factors—runner may still print between-subjects ANOVA until RM PASS QA.",
+    lead: "Repeated-measures ANOVA tests within-subject factor levels on the same units with a within-subjects F statistic.",
   },
   "three-way-anova-calculator": {
-    lead: "Three-way ANOVA includes three factors and interactions—not available from the current one-way fallback while noindexed.",
+    lead: "Three-way ANOVA models three factors and their interactions—paste y, A, B, C rows for interaction F tests.",
   },
   "two-way-anova-calculator": {
-    lead: "Two-way ANOVA with interaction—page may still run one-way ANOVA on grouped pastes until two-way PASS QA.",
+    lead: "Two-way ANOVA models two factors and A×B interaction—paste y, FactorA, FactorB rows for main and interaction effects.",
   },
   "scheffe-test-calculator": {
-    lead: "Scheffé contrasts after ANOVA—do not trust Tukey-style tables labeled as Scheffé until this engine PASSes QA.",
+    lead: "Scheffé’s method controls family-wise error for pairwise and complex contrasts after ANOVA.",
   },
   "dunnetts-test-calculator": {
-    lead: "Dunnett compares each treatment to a control—require a true control contrast; all-pairs Tukey is not Dunnett.",
+    lead: "Dunnett’s test compares each treatment mean to a designated control with multiplicity adjustment.",
   },
   "games-howell-test-calculator": {
-    lead: "Games–Howell pairwise tests under unequal variances—pending PASS if the page still emits equal-variance Tukey output.",
+    lead: "Games–Howell performs all pairwise comparisons under unequal variances using Welch-type standard errors.",
   },
   "levenes-test-calculator": {
-    lead: "Levene’s test checks equal variances via absolute deviations—more robust to non-normality than Bartlett.",
+    lead: "Brown–Forsythe (Levene) tests equal variances via absolute deviations from group medians—robust when normality is doubtful.",
   },
   "welch-anova-calculator": {
     lead: "Welch ANOVA compares means without assuming equal variances—prefer it when group spreads differ.",
@@ -1002,6 +1004,6 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
     lead: "Look up z, t, F, or χ² critical values for your α and degrees of freedom to build rejection regions.",
   },
   "dunns-test-calculator": {
-    lead: "Dunn’s pairwise rank tests after Kruskal–Wallis—confirm the output is rank-based, not a Tukey mean table.",
+    lead: "Dunn’s test supplies pairwise rank comparisons after Kruskal–Wallis with z statistics and multiplicity-adjusted p-values.",
   },
 };

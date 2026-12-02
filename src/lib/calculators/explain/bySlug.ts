@@ -288,7 +288,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "SEM from alpha", latex: "\\mathrm{SEM} = s_X\\sqrt{1-\\alpha}" },
     ],
     example:
-      "Burnout inventory k = 4, n = 120: item variances 2.1, 2.3, 1.9, 2.0 (sum 8.3), total-score variance σ²_T = 24.0. α = (4/3)(1 − 8.3/24) ≈ 0.54—moderate but below the 0.70 reporting bar, prompting revision of the lowest item–total correlation.",
+      "Burnout inventory k = 4, n = 120: item variances 2.1, 2.3, 1.9, 2.0 (sum 8.3), total-score variance σ²_T = 24.0. α = (4/3)(1 − 8.3/24) ≈ 0.87—above the common 0.70 reporting bar for this four-item scale.",
     interpretation: [
       "Pair α with mean inter-item correlation to see whether inflation comes from k or from homogeneity.",
       "Low α after translation may signal poor wording, not unstable constructs.",
@@ -471,7 +471,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "SE (unpooled)", latex: "SE = \\sqrt{\\frac{\\hat{p}_1(1-\\hat{p}_1)}{n_1}+\\frac{\\hat{p}_2(1-\\hat{p}_2)}{n_2}}" },
       { label: "CI", latex: "(\\hat{p}_1-\\hat{p}_2) \\pm z_{\\alpha/2}\\, SE" },
     ],
-    example: "p̂₁ = 52/200 = 0.26, p̂₂ = 30/200 = 0.15. Diff = 0.11. SE = √(0.26×0.74/200 + 0.15×0.85/200) ≈ 0.045. 95% CI: 0.11 ± 1.96×0.045 ≈ (0.022, 0.198)—positive lift.",
+    example: "p̂₁ = 52/200 = 0.26, p̂₂ = 30/200 = 0.15. Diff = 0.11. SE = √(0.26×0.74/200 + 0.15×0.85/200) ≈ 0.040. 95% CI: 0.11 ± 1.96×0.040 ≈ (0.032, 0.188)—positive lift.",
     interpretation: ["CI width shrinks with larger n and moderate proportions.", "Includes 0 ⇒ no significant difference at chosen level."],
     tips: ["Use Newcombe hybrid intervals for small samples if offered.", "Match CI level to pre-registered α."],
     faq: [
@@ -550,7 +550,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
     formulas: [
       { label: "Hypergeometric PMF", latex: "P(X=a) = \\dfrac{\\binom{n_1}{a}\\binom{n_2}{b}}{\\binom{N}{n_{\\mathrm{row1}}}}" },
     ],
-    example: "a=1, b=4, c=3, d=2 (N=10). Fisher two-sided p ≈ 0.371 (illustrative—engine enumerates). χ² might mislead here due to small expected counts.",
+    example: "a=1, b=4, c=3, d=2 (N=10). Fisher two-sided p = 0.524 (exact enumeration under fixed margins). χ² can mislead here due to small expected counts.",
     interpretation: ["Two-sided sums probabilities of tables with P ≤ P_obs under doubling rule variants—note which definition the tool uses.", "Exact does not mean clinically important."],
     tips: ["For 2×K tables with small cells, consider exact extensions or simulation.", "Report cell counts, not only p."],
     faq: [
@@ -650,7 +650,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Sample variance", latex: "s^2=\\dfrac{1}{n-1}\\sum(x_i-\\bar{x})^2" },
       { label: "Sample SD", latex: "s=\\sqrt{s^2}" },
     ],
-    example: "Weights 64, 67, 68, 70, 72 kg: x̄=68.2. Σ(x−x̄)² = 38.8. s²=38.8/4=9.7, s≈3.11 kg.",
+    example: "Weights 64, 67, 68, 70, 72 kg: x̄=68.2. Σ(x−x̄)² = 36.8. s²=36.8/4=9.2, s≈3.03 kg.",
     interpretation: ["About 68% of normal data fall within x̄±s (rule of thumb, not exact for skewed n).", "larger s ⇒ more heterogeneous batch."],
     tips: ["SD has same units as data—variance is squared units.", "One outlier can inflate s sharply on small n."],
     faq: [
@@ -674,7 +674,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Geometric mean", latex: "G = \\left(\\prod_{i=1}^{n}x_i\\right)^{1/n}" },
       { label: "Log form", latex: "\\ln G = \\dfrac{1}{n}\\sum \\ln x_i" },
     ],
-    example: "Annual returns 8%, −3%, 12% as 1.08, 0.97, 1.12. G = (1.08×0.97×1.12)^(1/3) ≈ 1.0515 → ≈5.15% per year.",
+    example: "Annual returns 8%, −3%, 12% as 1.08, 0.97, 1.12. G = (1.08×0.97×1.12)^(1/3) ≈ 1.0547 → ≈5.47% per year.",
     interpretation: ["G ≤ arithmetic mean with equality only if all values equal.", "Zeros force omission or offset—not valid inside log without adjustment."],
     tips: ["Convert percentages to growth factors before GM.", "For noisy zeros in revenue data, consider shifted GM only with disclosure."],
     faq: [
@@ -765,7 +765,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Sample", latex: "s^2=\\dfrac{\\sum(x_i-\\bar{x})^2}{n-1}" },
       { label: "Population", latex: "\\sigma^2=\\dfrac{\\sum(x_i-\\mu)^2}{N}" },
     ],
-    example: "Scores 88, 91, 94, 97, 100: x̄=94. Squared deviations sum 50. s²=50/4=12.5, s≈3.54 points.",
+    example: "Scores 88, 91, 94, 97, 100: x̄=94. Squared deviations sum 90. s²=90/4=22.5, s≈4.74 points.",
     interpretation: ["Variance adds when independent errors combine (variances sum).", "Nonnegative by construction—zero only for constants."],
     tips: ["Report SD for interpretability, variance for algebra.", "Pooled variance underlies equal-variance two-sample t."],
     faq: [
@@ -806,12 +806,12 @@ export const guidesBySlug: Record<string, SlugGuide> = {
 
   "levenes-test-calculator": {
     overview:
-      "Levene’s test assesses equality of variances across groups using absolute deviations from group means (or medians in Brown–Forsythe). ANOVA and pooled t-tests assume homogeneity—Levene flags when Welch or robust methods are safer.",
+      "Brown–Forsythe (Levene) assesses equality of variances across groups using absolute deviations from group medians. ANOVA and pooled t-tests assume homogeneity—this test flags when Welch or robust methods are safer.",
     whenToUse: "Use before one-way ANOVA or two-sample t when variances may differ with moderate non-normality.",
     howTo: ["Enter group samples.", "Run Levene.", "If p is small, prefer Welch t or Welch ANOVA."],
     formulas: [
       { label: "Levene statistic", latex: "W = \\dfrac{(N-k)\\sum n_j (\\bar{Z}_{j\\cdot}-\\bar{Z}_{\\cdot\\cdot})^2}{(k-1)\\sum\\sum (Z_{ij}-\\bar{Z}_{j\\cdot})^2}" },
-      { label: "Z_{ij}", latex: "Z_{ij}=|Y_{ij}-\\bar{Y}_{j\\cdot}|" },
+      { label: "Z_{ij} (Brown–Forsythe)", latex: "Z_{ij}=|Y_{ij}-\\tilde{Y}_{j\\cdot}|" },
     ],
     example: "Two teaching methods: s₁=12, s₂=4 on n₁=n₂=20. Levene often yields p<0.05—use Welch two-sample t instead of pooled.",
     interpretation: ["Null: equal variances across groups.", "Levene is relatively robust to non-normality vs Bartlett."],
@@ -824,7 +824,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
     metaDescription:
       "Levene’s test for equal variances across groups—pre-check before ANOVA or pooled t with robust absolute-deviation statistic.",
     lead:
-      "Test whether group spreads match before running ANOVA—Levene’s test is the robust default when normality is doubtful.",
+      "Test whether group spreads match before running ANOVA—Brown–Forsythe uses median-centered absolute deviations when normality is doubtful.",
     references: [{ title: "Levene, H. (1960). Robust tests for equality of variances." }],
   },
 
@@ -861,7 +861,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Friedman chi-square", latex: "\\chi_r^2 = \\dfrac{12}{nk(k+1)}\\sum R_j^2 - 3n(k+1)" },
       { label: "R_j", latex: "R_j = \\text{sum of ranks for condition }j" },
     ],
-    example: "12 tasters rank 3 sauces (1=best). Sum of ranks R₁=28, R₂=19, R₃=45. Friedman statistic leads to p≈0.01—sauce effects differ.",
+    example: "12 tasters rank 3 sauces (ranks 1–3 within taster; rank sums must total n·k(k+1)/2=72). Example R₁=30, R₂=24, R₃=18 → Friedman χ² is large and p<.05—sauce effects differ.",
     interpretation: ["Like Kruskal–Wallis but accounts for blocking.", "Significant ⇒ not all conditions same distribution."],
     tips: ["Break ties in ranks with average ranks.", "Report Kendall’s W for effect consistency across blocks."],
     faq: [
@@ -932,7 +932,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Compound amount", latex: "A = P\\left(1+\\dfrac{r}{n}\\right)^{nt}" },
       { label: "Continuous", latex: "A = Pe^{rt}" },
     ],
-    example: "P = $5,000, r = 7% APR, n = 12 monthly, t = 10 years. A = 5000×(1 + 0.07/12)^(120) ≈ $10,290 versus $8,500 simple interest total.",
+    example: "P = $5,000, r = 7% APR, n = 12 monthly, t = 10 years. A = 5000×(1 + 0.07/12)^(120) ≈ $10,048 versus $8,500 simple interest total.",
     interpretation: ["More frequent n increases effective yield at fixed nominal r.", "Longer t magnifies curvature vs simple interest."],
     tips: ["Use APY when quoting comparable products.", "Inflation-adjust returns for real purchasing power."],
     faq: [

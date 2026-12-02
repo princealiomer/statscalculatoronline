@@ -7,8 +7,12 @@ export function fmt(n: number, digits = 4): string {
   if (Math.abs(n) >= 1e6 || (Math.abs(n) > 0 && Math.abs(n) < 1e-4)) {
     return n.toExponential(Math.min(digits, 6));
   }
-  const rounded = Number(n.toPrecision(digits));
-  return String(rounded);
+  // Prefer fixed decimals so means (16.9167) and loadings (0.981) stay readable.
+  if (Number.isInteger(n) || Object.is(n, -0) || n === Math.trunc(n)) {
+    return String(Math.trunc(n));
+  }
+  const fixed = n.toFixed(digits);
+  return fixed.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 }
 
 export function fmtP(p: number): string {

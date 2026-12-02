@@ -102,17 +102,8 @@ function formulasForEngine(engine: string, title: string): FormulaBlock[] {
     if (fromAlias?.length) return fromAlias;
   }
 
-  const e = engine.toLowerCase();
-  if (e.includes("t-test") || e === "paired-t" || e.includes("sample-t")) {
-    return engineGuides["one-sample-t"]?.formulas ?? [];
-  }
-  if (e === "anova" || e === "one-way-anova") return engineGuides.anova?.formulas ?? [];
-  if (title.toLowerCase().includes("quadratic")) {
-    return engineGuides.quadratic?.formulas ?? engineExtras.quadratic?.formulas ?? [];
-  }
-  if (e.startsWith("geo-") && engineGuides[e]?.formulas?.length) {
-    return engineGuides[e]!.formulas!;
-  }
+  // No fuzzy title/engine matching — wrong formula cards caused "formula of another tool".
+  void title;
   return [];
 }
 
@@ -207,7 +198,7 @@ function buildFallback(calc: CalculatorDef): CalculatorGuideContent {
   const desc = calc.description.replace(/\.*$/, "").trim();
 
   return {
-    overview: `Use ${title} when you need ${desc.charAt(0).toLowerCase()}${desc.slice(1)}. Fill the labeled fields, then review the numeric result and the working method shown in the steps.`,
+    overview: `${title} is the on-page calculator for ${desc.charAt(0).toLowerCase()}${desc.slice(1)}. Enter the labeled inputs, then read the primary result and step-by-step working.`,
     whenToUse:
       cat.whenToUse ??
       `Use this page when your question matches ${title.toLowerCase()} and you want a transparent, formula-backed result.`,

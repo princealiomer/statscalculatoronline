@@ -111,35 +111,58 @@ const SURVIVAL = `12,1
 30,1
 40,0`;
 
-const TWO_WAY = `82, A, Low
-77, A, High
-68, B, Low
-85, B, High
-81, C, Low
-88, C, High`;
+/** Balanced 2×2 with 3 replicates per cell (y, A, B). */
+const TWO_WAY = `10, A, X
+12, A, X
+11, A, X
+20, A, Y
+22, A, Y
+21, A, Y
+14, B, X
+15, B, X
+13, B, X
+30, B, Y
+32, B, Y
+31, B, Y`;
 
-const THREE_WAY = `5, A, X, 1
-6, A, Y, 1
-7, B, X, 2
-8, B, Y, 2
-5, A, X, 2
-6, A, Y, 2
-7, B, X, 1
-8, B, Y, 1`;
+/** Balanced 2×2×2 with 2 replicates per cell (y, A, B, C). */
+const THREE_WAY = `10, A, X, L
+11, A, X, L
+14, A, X, H
+15, A, X, H
+12, A, Y, L
+13, A, Y, L
+16, A, Y, H
+17, A, Y, H
+20, B, X, L
+21, B, X, L
+18, B, X, H
+19, B, X, H
+22, B, Y, L
+23, B, Y, L
+28, B, Y, H
+29, B, Y, H`;
 
 const ANCOVA = `12, A, 40
 14, A, 42
+13, A, 41
 16, B, 38
 18, B, 41
+17, B, 39
 15, C, 39
-17, C, 43`;
+17, C, 43
+16, C, 40`;
 
+/** 3 groups × 3 obs × 2 outcomes for Rao F checks. */
 const MANOVA = `A, 2.1, 3.2
 A, 2.3, 3.4
 A, 2.0, 3.1
 B, 4.5, 5.1
 B, 4.8, 5.3
-B, 4.6, 5.0`;
+B, 4.6, 5.0
+C, 3.0, 4.0
+C, 3.2, 4.2
+C, 2.9, 3.9`;
 
 const CONTINGENCY = `10, 5
 3, 12`;

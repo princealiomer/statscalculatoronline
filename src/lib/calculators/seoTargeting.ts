@@ -58,7 +58,7 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "Free prime number checker: enter any integer and get an instant Yes/No. Fast, accurate, no signup — check if a number is prime online now.",
   },
   "sample-standard-deviation-calculator": {
-    metaTitle: "Free SD Calculator Online",
+    metaTitle: "Standard Deviation (SD) Calculator",
     keywords: [
       "standard deviation calculator",
       "sd calculator",
@@ -644,7 +644,7 @@ export const seoBySlug: Record<string, SeoTarget> = {
     ],
   },
   "interquartile-range-calculator": {
-    metaTitle: "IQR Calculator",
+    metaTitle: "Interquartile Range (IQR) Calculator",
     keywords: [
       "iqr calculator",
       "iqr calculation",
@@ -906,7 +906,7 @@ export const seoBySlug: Record<string, SeoTarget> = {
     keywords: ["nth root calculator", "radical calculator"],
   },
   "simplify-radicals-calculator": {
-    metaTitle: "Radical Calculator",
+    metaTitle: "Simplify Radicals Calculator",
     keywords: ["radical calculator", "simplified radical form calculator", "decimal to radical calculator"],
   },
   "exponent-calculator": {
