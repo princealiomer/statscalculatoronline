@@ -501,7 +501,7 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Permutation p-value", latex: "p = \\dfrac{\\#\\{|T^{*}_b| \\ge |T_{\\mathrm{obs}}|\\}}{B}" },
     ],
     example:
-      "Group A: 12, 14, 16 (mean 14). Group B: 9, 11 (mean 10). Observed diff = 4. With 10 observations, only (5 choose 2)=10 label swaps—exact enumeration shows 2/10 two-sided p = 0.20 if none exceed |4| under reshuffles (illustrative; run full enumeration in tool).",
+      "Group A: 12, 14, 16 (mean 14). Group B: 9, 11 (mean 10). Observed |diff| = 4. With 5 observations, there are C(5,2)=10 ways to assign two labels to B—exact enumeration yields two-sided p = 0.20 for this toy split.",
     interpretation: ["More permutations B smooth Monte Carlo error; 10,000+ is typical.", "One-sided p uses only one tail of the permutation distribution."],
     tips: ["Pair permutation with meaningful random seeds for reproducibility.", "Not a substitute for bad randomization in observational data."],
     faq: [
@@ -956,7 +956,8 @@ export const guidesBySlug: Record<string, SlugGuide> = {
       { label: "Welch F", latex: "F_W = \\dfrac{\\sum w_j (\\bar{x}_j-\\bar{x}_w)^2/(k-1)}{1+\\dfrac{2(k-2)}{k^2-1}\\sum\\frac{(1-w_j/W)^2}{n_j-1}}" },
       { label: "Weight", latex: "w_j = n_j / s_j^2" },
     ],
-    example: "Three vendors: n=10,12,8 with s=5,15,6. Classical ANOVA may mislead; Welch F might stay significant only for the widest-separated means with df≈14.2.",
+    example:
+      "Three vendors: n=10,12,8 with s=5,15,6. Welch–Satterthwaite error df is about 16.7 (not the classical within-df); compare means with Welch F, then Games–Howell pairs if needed.",
     interpretation: ["Significant Welch F ⇒ at least one group mean differs.", "Does not identify which pair—need post hoc."],
     tips: ["Report group SDs in tables.", "Transform or use robust methods if outliers dominate."],
     faq: [

@@ -410,7 +410,7 @@ export function sectionsForDomain(
     case "conversion":
       return {
         ...base,
-        sampleCalculation: `Enter a value in the from-unit for ${tool}, convert, and confirm the to-unit label.`,
+        sampleCalculation: `Pick a concrete from→to pair on ${tool} (for example 1 m → ft, or 25 °C → °F), convert, and confirm the output unit label.`,
         redFlags: ["Swapping from/to units.", "Treating temperature like a pure multiply without the offset."],
       };
     case "health":

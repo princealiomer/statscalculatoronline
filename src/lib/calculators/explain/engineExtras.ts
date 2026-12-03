@@ -293,7 +293,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "two-way-anova": {
     overview:
-      "Two-way ANOVA models two factors and their interaction on a continuous outcome. Paste y, FactorA, and FactorB rows to read main-effect and interaction F statistics.",
+      "Two-way ANOVA models two factors and their interaction on a continuous outcome using Type II sums of squares. Paste y, FactorA, and FactorB rows to read main-effect and interaction F statistics.",
     formulas: [
       {
         label: "Two-factor model",
@@ -1153,5 +1153,183 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
       { label: "Surface area", latex: "A=4\\pi r^{2}" },
     ],
     example: "r = 3 → V = 36π ≈ 113.1; A = 36π ≈ 113.1.",
+  },
+
+  cube: {
+    overview:
+      "The cube calculator evaluates x³ for a real number x—useful for volumes of cubes, cubic polynomials, and quick powers without a scientific keypad.",
+    whenToUse: "Use when you need x cubed (volume of a cube with side x, or a cubic term).",
+    formulas: [{ label: "Cube", latex: "x^{3}" }],
+    example: "x = 4 → 4³ = 64.",
+  },
+  factorial: {
+    overview:
+      "The factorial calculator returns n! = 1×2×…×n for a non-negative integer n. Factorials count permutations and appear in combinations, series, and discrete probability.",
+    whenToUse: "Use when you need n! for counting or probability formulas.",
+    formulas: [{ label: "Factorial", latex: "n! = \\prod_{k=1}^{n} k" }],
+    example: "n = 5 → 5! = 120.",
+  },
+  multifactorial: {
+    overview:
+      "Multifactorial extends factorial with larger steps: n!! skips every other integer, n!!! every third, and so on. Enter n and the multifactorial order to evaluate the product.",
+    whenToUse: "Use for double/triple factorials in special functions or combinatorics texts.",
+    formulas: [{ label: "Double factorial (odd n)", latex: "n!! = n(n-2)\\cdots 1" }],
+    example: "7!! = 7×5×3×1 = 105.",
+  },
+  "cubic-yards": {
+    overview:
+      "Cubic yards converts a rectangular length × width × depth into yd³ (dividing cubic feet by 27). Use it for soil, mulch, concrete, and aggregate orders sold by the yard.",
+    whenToUse: "Use when a supplier quotes cubic yards and you measured feet or inches.",
+    formulas: [
+      {
+        label: "Cubic yards from feet",
+        latex: "V_{\\mathrm{yd}^{3}}=\\dfrac{L_{\\mathrm{ft}}\\cdot W_{\\mathrm{ft}}\\cdot D_{\\mathrm{ft}}}{27}",
+      },
+    ],
+    example: "10 ft × 8 ft × 0.5 ft = 40 ft³ → 40/27 ≈ 1.48 yd³.",
+  },
+  "stratified-n": {
+    overview:
+      "Sample size with finite population correction starts from the usual infinite-population n₀ for a proportion (or mean), then shrinks it when the sample is a large fraction of population N.",
+    whenToUse: "Use when sampling without replacement from a known finite population N.",
+    formulas: [
+      {
+        label: "Infinite-population n₀ (proportion)",
+        latex: "n_0=\\dfrac{z_{1-\\alpha/2}^{2}\\,p(1-p)}{E^{2}}",
+      },
+      {
+        label: "Finite population correction",
+        latex: "n'=\\dfrac{n_0}{1+(n_0-1)/N}",
+      },
+    ],
+    example: "p=0.5, E=0.05, 95% → n₀≈384; with N=2000, n′≈320.",
+  },
+  "hierarchical-cluster": {
+    overview:
+      "Hierarchical cluster analysis builds clusters bottom-up with agglomerative single-linkage: nearest neighbors merge until k groups remain. Paste one observation per row as a numeric matrix.",
+    whenToUse: "Use for small multivariate samples when you want a dendrogram-style partition into k clusters.",
+    formulas: [
+      {
+        label: "Single-linkage distance",
+        latex: "d(A,B)=\\min_{i\\in A,\\,j\\in B}\\|x_i-x_j\\|",
+      },
+    ],
+    example: "Six 2-D points with k=2 typically split the tight near-origin cluster from the far (5–11) group.",
+  },
+
+  "temp-convert": {
+    overview:
+      "Temperature conversion maps Celsius, Fahrenheit, kelvin, and Rankine with the correct affine formulas (scale plus offset)—not a pure multiply.",
+    whenToUse: "Use for weather, cooking, or lab temperatures across unit systems.",
+    formulas: [
+      { label: "C→F", latex: "F=\\tfrac{9}{5}C+32" },
+      { label: "C→K", latex: "K=C+273.15" },
+    ],
+    example: "25 °C → 77 °F; 25 °C → 298.15 K.",
+  },
+  "length-convert": {
+    overview:
+      "Length conversion scales meters, kilometers, centimeters, millimeters, miles, yards, feet, and inches with exact SI/imperial factors.",
+    whenToUse: "Use when switching between metric and imperial lengths.",
+    formulas: [{ label: "Meters to feet", latex: "1\\,\\mathrm{m}=3.28084\\,\\mathrm{ft}" }],
+    example: "2 m → 6.5617 ft; 12 in → 30.48 cm.",
+  },
+  "weight-convert": {
+    overview:
+      "Weight (mass) conversion scales kilograms, grams, milligrams, pounds, ounces, and tons with standard SI/avoirdupois factors.",
+    whenToUse: "Use for recipes, shipping weights, or lab masses across unit systems.",
+    formulas: [{ label: "kg→lb", latex: "1\\,\\mathrm{kg}=2.20462\\,\\mathrm{lb}" }],
+    example: "5 kg → 11.023 lb.",
+  },
+  "area-convert": {
+    overview:
+      "Area conversion scales square meters, square feet, acres, hectares, and related units for land, flooring, and maps.",
+    whenToUse: "Use when a plot is listed in acres but you work in ft² or m².",
+    formulas: [{ label: "Acre→ft²", latex: "1\\,\\mathrm{acre}=43560\\,\\mathrm{ft}^{2}" }],
+    example: "0.5 acre → 21,780 ft².",
+  },
+  "volume-convert": {
+    overview:
+      "Volume conversion scales liters, gallons, cups, cubic feet, and related capacity units for cooking, fuel, and tanks.",
+    whenToUse: "Use when a recipe or tank volume is labeled in a different capacity unit.",
+    formulas: [{ label: "L→US gal", latex: "1\\,\\mathrm{L}=0.264172\\,\\mathrm{gal}" }],
+    example: "10 L → ≈ 2.64 US gal.",
+  },
+  "speed-convert": {
+    overview:
+      "Speed conversion scales mph, km/h, m/s, knots, and ft/s for travel, sports, and wind reports.",
+    whenToUse: "Use when a speed is quoted in one unit and you need another.",
+    formulas: [{ label: "mph→km/h", latex: "1\\,\\mathrm{mph}=1.60934\\,\\mathrm{km/h}" }],
+    example: "60 mph → 96.56 km/h.",
+  },
+  "time-unit-convert": {
+    overview:
+      "Time-unit conversion scales seconds, minutes, hours, days, and weeks for durations and schedules.",
+    whenToUse: "Use when converting a duration between common time units.",
+    formulas: [{ label: "Hours→seconds", latex: "1\\,\\mathrm{h}=3600\\,\\mathrm{s}" }],
+    example: "2.5 h → 9000 s.",
+  },
+  "storage-convert": {
+    overview:
+      "Computer storage conversion uses binary powers (1 KB = 1024 B, …) among B, KB, MB, GB, TB, and PB for disks and files.",
+    whenToUse: "Use for file sizes and drive capacity in binary units.",
+    formulas: [{ label: "MiB", latex: "1\\,\\mathrm{MiB}=1024^{2}\\,\\mathrm{B}" }],
+    example: "1 GB (1024³ B) → 1024 MB.",
+  },
+  "cm-in": {
+    overview:
+      "Centimeters to inches (and feet) converts metric length into imperial using 1 in = 2.54 cm.",
+    whenToUse: "Use when a metric measurement must be shown in inches or feet.",
+    formulas: [{ label: "cm→in", latex: "\\mathrm{in}=\\mathrm{cm}/2.54" }],
+    example: "30 cm → 11.81 in ≈ 0.984 ft.",
+  },
+  "in-cm": {
+    overview:
+      "Inches to centimeters (and millimeters) converts imperial length into metric using 1 in = 2.54 cm.",
+    whenToUse: "Use when an inch measurement must be shown in cm or mm.",
+    formulas: [{ label: "in→cm", latex: "\\mathrm{cm}=2.54\\cdot\\mathrm{in}" }],
+    example: "12 in → 30.48 cm = 304.8 mm.",
+  },
+  "ft-m": {
+    overview:
+      "Feet to meters (and centimeters) converts imperial length into SI using 1 ft = 0.3048 m.",
+    whenToUse: "Use when a height or length in feet must be reported in meters.",
+    formulas: [{ label: "ft→m", latex: "\\mathrm{m}=0.3048\\cdot\\mathrm{ft}" }],
+    example: "6 ft → 1.8288 m.",
+  },
+  "lb-kg": {
+    overview:
+      "Pounds to kilograms converts avoirdupois weight into SI mass using 1 lb ≈ 0.453592 kg.",
+    whenToUse: "Use when a body or shipping weight in pounds must be shown in kilograms.",
+    formulas: [{ label: "lb→kg", latex: "\\mathrm{kg}=0.453592\\cdot\\mathrm{lb}" }],
+    example: "150 lb → 68.04 kg.",
+  },
+  "kg-lb": {
+    overview:
+      "Kilograms to pounds converts SI mass into avoirdupois using 1 kg ≈ 2.20462 lb.",
+    whenToUse: "Use when a metric mass must be shown in pounds.",
+    formulas: [{ label: "kg→lb", latex: "\\mathrm{lb}=2.20462\\cdot\\mathrm{kg}" }],
+    example: "70 kg → 154.32 lb.",
+  },
+  "sqft-acre": {
+    overview:
+      "Square feet to acres (and m²) converts land or floor area using 1 acre = 43,560 ft².",
+    whenToUse: "Use when a parcel is measured in ft² but listed in acres.",
+    formulas: [{ label: "ft²→acre", latex: "\\mathrm{acre}=\\mathrm{ft}^{2}/43560" }],
+    example: "21,780 ft² → 0.5 acre.",
+  },
+  "acre-sqft": {
+    overview:
+      "Acres to square feet converts land area using 1 acre = 43,560 ft² for plats and coverage estimates.",
+    whenToUse: "Use when an acreage figure must be expanded to square feet.",
+    formulas: [{ label: "acre→ft²", latex: "\\mathrm{ft}^{2}=43560\\cdot\\mathrm{acre}" }],
+    example: "2 acres → 87,120 ft².",
+  },
+  "angle-convert": {
+    overview:
+      "Angle conversion maps degrees and radians with π rad = 180°, for trig, navigation, and calculus inputs.",
+    whenToUse: "Use when a calculator or formula expects the other angular unit.",
+    formulas: [{ label: "deg→rad", latex: "\\mathrm{rad}=\\mathrm{deg}\\cdot\\pi/180" }],
+    example: "180° → π rad; π/2 rad → 90°.",
   },
 };

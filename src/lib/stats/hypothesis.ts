@@ -637,10 +637,11 @@ export function dunnettPostHoc(
 }
 
 /**
- * Approximate P(Q_{k,ν} > q) for the studentized range via Monte Carlo
+ * P(Q_{k,ν} > q) for the studentized range via Monte Carlo
  * (jStat has no ptukey). Fixed seed → reproducible p-values.
+ * Higher draw count keeps large-p pairs closer to scipy.stats.studentized_range.
  */
-function studentizedRangeP(q: number, k: number, df: number, draws = 20000): number {
+export function studentizedRangeP(q: number, k: number, df: number, draws = 80000): number {
   if (!(q > 0) || k < 2 || !(df > 0)) return 1;
   let seed = 0x9e3779b9;
   const rand = () => {
@@ -841,19 +842,26 @@ function solveLinear(A: number[][], b: number[]): number[] {
 
 type AnovaEffect = { name: string; df: number; ss: number; ms: number; F: number; p: number };
 
+type OlsFit = ReturnType<typeof olsFit>;
+
+/**
+ * Nested SSE for an effect, always using MSE / dfError from the saturated error model
+ * (full factorial with interactions). This is what statsmodels / R report for Type II.
+ */
 function anovaEffect(
   y: number[],
-  fullX: number[][],
+  modelX: number[][],
   reducedX: number[][],
   label: string,
+  errorFit: OlsFit,
 ): AnovaEffect {
-  const full = olsFit(y, fullX);
+  const model = olsFit(y, modelX);
   const red = olsFit(y, reducedX);
-  const df = Math.max(0, full.q - red.q);
-  const ss = Math.max(0, red.sse - full.sse);
+  const df = Math.max(0, model.q - red.q);
+  const ss = Math.max(0, red.sse - model.sse);
   const ms = df > 0 ? ss / df : 0;
-  const dfError = full.n - full.q;
-  const F = df > 0 && full.mse > 0 ? ms / full.mse : NaN;
+  const dfError = errorFit.n - errorFit.q;
+  const F = df > 0 && errorFit.mse > 0 ? ms / errorFit.mse : NaN;
   const p =
     df > 0 && dfError > 0 && Number.isFinite(F)
       ? 1 - jStat.centralF.cdf(F, df, dfError)
@@ -861,7 +869,7 @@ function anovaEffect(
   return { name: label, df, ss, ms, F, p };
 }
 
-/** Two-way ANOVA with interaction (OLS Type III via nested SSE). */
+/** Two-way ANOVA with interaction (Type II SS — matches statsmodels/R for balanced designs). */
 export function twoWayAnova(rows: { y: number; factors: string[] }[]) {
   if (rows.length < 4) throw new Error("Need enough observations for two-way ANOVA.");
   const y = rows.map((r) => r.y);
@@ -876,17 +884,23 @@ export function twoWayAnova(rows: { y: number; factors: string[] }[]) {
     return ra.flatMap((va) => rb.map((vb) => va * vb));
   });
 
+  const additive = cbind(dA, dB);
   const fullX = cbind(dA, dB, dAB);
+  const errorFit = olsFit(y, fullX);
+  // Type II: mains ignore interaction; interaction after both mains
   const effects = [
-    anovaEffect(y, fullX, cbind(dB, dAB), "Factor A"),
-    anovaEffect(y, fullX, cbind(dA, dAB), "Factor B"),
-    anovaEffect(y, fullX, cbind(dA, dB), "A × B"),
+    anovaEffect(y, additive, dB, "Factor A", errorFit),
+    anovaEffect(y, additive, dA, "Factor B", errorFit),
+    anovaEffect(y, fullX, additive, "A × B", errorFit),
   ];
-  const full = olsFit(y, fullX);
-  return { effects, dfError: full.n - full.q, mse: full.mse, n: full.n, aLev, bLev };
+  return { effects, dfError: errorFit.n - errorFit.q, mse: errorFit.mse, n: errorFit.n, aLev, bLev };
 }
 
-/** Three-way ANOVA with main effects and interactions (OLS Type III via nested SSE). */
+/**
+ * Three-way ANOVA (Type II SS).
+ * Mains: adjust for other mains + 2-way interactions that do not contain the factor.
+ * Two-ways: adjust for all mains + other 2-ways. Three-way: after all lower terms.
+ */
 export function threeWayAnova(rows: { y: number; factors: string[] }[]) {
   if (rows.length < 8) throw new Error("Need enough observations for three-way ANOVA.");
   const y = rows.map((r) => r.y);
@@ -900,17 +914,18 @@ export function threeWayAnova(rows: { y: number; factors: string[] }[]) {
   const dABC = dAB.map((rab, i) => rab.flatMap((vab) => dC[i].map((vc) => vab * vc)));
 
   const fullX = cbind(dA, dB, dC, dAB, dAC, dBC, dABC);
+  const errorFit = olsFit(y, fullX);
+  const noABC = cbind(dA, dB, dC, dAB, dAC, dBC);
   const effects = [
-    anovaEffect(y, fullX, cbind(dB, dC, dAB, dAC, dBC, dABC), "Factor A"),
-    anovaEffect(y, fullX, cbind(dA, dC, dAB, dAC, dBC, dABC), "Factor B"),
-    anovaEffect(y, fullX, cbind(dA, dB, dAB, dAC, dBC, dABC), "Factor C"),
-    anovaEffect(y, fullX, cbind(dA, dB, dC, dAC, dBC, dABC), "A × B"),
-    anovaEffect(y, fullX, cbind(dA, dB, dC, dAB, dBC, dABC), "A × C"),
-    anovaEffect(y, fullX, cbind(dA, dB, dC, dAB, dAC, dABC), "B × C"),
-    anovaEffect(y, fullX, cbind(dA, dB, dC, dAB, dAC, dBC), "A × B × C"),
+    anovaEffect(y, cbind(dA, dB, dC, dBC), cbind(dB, dC, dBC), "Factor A", errorFit),
+    anovaEffect(y, cbind(dA, dB, dC, dAC), cbind(dA, dC, dAC), "Factor B", errorFit),
+    anovaEffect(y, cbind(dA, dB, dC, dAB), cbind(dA, dB, dAB), "Factor C", errorFit),
+    anovaEffect(y, cbind(dA, dB, dC, dAB, dAC, dBC), cbind(dA, dB, dC, dAC, dBC), "A × B", errorFit),
+    anovaEffect(y, cbind(dA, dB, dC, dAB, dAC, dBC), cbind(dA, dB, dC, dAB, dBC), "A × C", errorFit),
+    anovaEffect(y, cbind(dA, dB, dC, dAB, dAC, dBC), cbind(dA, dB, dC, dAB, dAC), "B × C", errorFit),
+    anovaEffect(y, fullX, noABC, "A × B × C", errorFit),
   ];
-  const full = olsFit(y, fullX);
-  return { effects, dfError: full.n - full.q, mse: full.mse, n: full.n };
+  return { effects, dfError: errorFit.n - errorFit.q, mse: errorFit.mse, n: errorFit.n };
 }
 
 /** One-way ANCOVA: y ~ group dummies + covariate. */
@@ -924,9 +939,9 @@ export function ancova(rows: { y: number; factors: string[] }[]) {
   const dG = buildDummy(groups, gLev);
   const dCov = cov.map((c) => [c]);
   const fullX = cbind(dG, dCov);
-  const groupEffect = anovaEffect(y, fullX, dCov, "Group (adjusted)");
-  const full = olsFit(y, fullX);
-  return { groupEffect, dfError: full.n - full.q, mse: full.mse, n: full.n, gLev };
+  const errorFit = olsFit(y, fullX);
+  const groupEffect = anovaEffect(y, fullX, dCov, "Group (adjusted)", errorFit);
+  return { groupEffect, dfError: errorFit.n - errorFit.q, mse: errorFit.mse, n: errorFit.n, gLev };
 }
 
 /** One-way MANOVA via Wilks' λ (Rao F approximation). */

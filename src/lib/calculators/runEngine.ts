@@ -58,6 +58,7 @@ import {
   threeWayAnova,
   ancova,
   oneWayManova,
+  studentizedRangeP,
   type Alternative,
 } from "@/lib/stats/hypothesis";
 import {
@@ -959,6 +960,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const rows = parseFactorRows(input.data ?? "", 2);
         if (rows.length < 4) throw new Error("Paste rows: y, FactorA, FactorB (one row per observation).");
         const r = twoWayAnova(rows);
+        const top = r.effects.reduce((a, b) => (a.p <= b.p ? a : b), r.effects[0]);
         return ok(
           [
             ...r.effects.map((e) => ({
@@ -968,14 +970,21 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "Error df", value: r.dfError },
             { label: "MSE", value: fmt(r.mse) },
           ],
-          [{ title: "Two-way ANOVA", detail: `${r.aLev.length}×${r.bLev.length} design, n=${r.n}` }],
-          apaTest({
-            test: "Two-way ANOVA",
-            statistic: "F",
-            value: r.effects[0]?.F ?? 0,
-            df: String(r.dfError),
-            p: r.effects[0]?.p ?? 1,
-          }),
+          [
+            {
+              title: "Two-way ANOVA (Type II)",
+              detail: `${r.aLev.length}×${r.bLev.length} design, n=${r.n}. Main effects ignore interaction; A×B after both mains.`,
+            },
+          ],
+          top
+            ? apaTest({
+                test: `Two-way ANOVA (${top.name})`,
+                statistic: "F",
+                value: top.F,
+                df: `${top.df}, ${r.dfError}`,
+                p: top.p,
+              })
+            : undefined,
         );
       }
 
@@ -983,19 +992,27 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const rows = parseFactorRows(input.data ?? "", 3);
         if (rows.length < 8) throw new Error("Paste rows: y, A, B, C (one row per observation).");
         const r = threeWayAnova(rows);
+        const top = r.effects.reduce((a, b) => (a.p <= b.p ? a : b), r.effects[0]);
         return ok(
           r.effects.map((e) => ({
             label: e.name,
             value: `F=${fmt(e.F)}, df=${e.df}, p=${fmtP(e.p)}`,
           })),
-          [{ title: "Three-way ANOVA", detail: `n=${r.n}` }],
-          apaTest({
-            test: "Three-way ANOVA",
-            statistic: "F",
-            value: r.effects[0]?.F ?? 0,
-            df: String(r.dfError),
-            p: r.effects[0]?.p ?? 1,
-          }),
+          [
+            {
+              title: "Three-way ANOVA (Type II)",
+              detail: `n=${r.n}. Type II SS: mains adjusted for other mains and non-containing interactions.`,
+            },
+          ],
+          top
+            ? apaTest({
+                test: `Three-way ANOVA (${top.name})`,
+                statistic: "F",
+                value: top.F,
+                df: `${top.df}, ${r.dfError}`,
+                p: top.p,
+              })
+            : undefined,
         );
       }
 
@@ -1086,20 +1103,19 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         ];
         if (engine === "tukey") {
           const k = groups.length;
-          const nPairs = (k * (k - 1)) / 2;
           for (let i = 0; i < groups.length; i++) {
             for (let j = i + 1; j < groups.length; j++) {
               const ni = groups[i].length;
               const nj = groups[j].length;
               const diff = r.means[i] - r.means[j];
-              // Tukey–Kramer SE; p via student-t with Bonferroni (jStat has no studentized-range CDF)
+              // Tukey–Kramer: studentized range q = |t|√2 with pooled MSW
               const se = Math.sqrt(r.msw * (1 / ni + 1 / nj));
-              const t = Math.abs(diff) / se;
-              const pRaw = 2 * (1 - jStat.studentt.cdf(t, r.dfw));
-              const p = Math.min(1, pRaw * nPairs);
+              const t = se > 0 ? Math.abs(diff) / se : 0;
+              const q = t * Math.SQRT2;
+              const p = studentizedRangeP(q, k, r.dfw);
               fields.push({
                 label: `${labels[i]} vs ${labels[j]}`,
-                value: `diff=${fmt(diff)}, p≈${fmtP(p)}`,
+                value: `diff=${fmt(diff)}, p=${fmtP(p)}`,
               });
             }
           }
@@ -2089,7 +2105,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           ],
           [
             {
-              title: "Tobit (Type I) EM-MLE",
+              title: "Tobit (Type I) MLE",
               detail: `Left-censored at ${fit.limit}. EM updates latent y*; observed-data log-likelihood uses φ((y−xβ)/σ)/σ and Φ((L−xβ)/σ).`,
             },
           ],

@@ -416,19 +416,37 @@ export function lda(M: number[][]) {
   };
 }
 
+/** Symmetric inverse square-root via eigendecomposition: R^{-1/2}. */
+function invSqrtSym(R: number[][]): number[][] {
+  const { values, vectors } = eigenSymmetric(R, 400);
+  const n = values.length;
+  const Dinv = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(values[i], 1e-15);
+    Dinv[i][i] = 1 / Math.sqrt(v);
+  }
+  // V * D^{-1/2} * V^T
+  const Vt = transpose(vectors);
+  return matMul(matMul(vectors, Dinv), Vt);
+}
+
 /**
  * Canonical correlation analysis.
  * First `nX` columns = set X; remaining columns = set Y.
+ * Uses SVD of Rxx^{-1/2} Rxy Ryy^{-1/2} (via KKᵀ eigenvalues) for full precision.
  */
 export function cca(M: number[][], nX: number) {
   if (M.length < 5) throw new Error("CCA needs ≥5 observations.");
+  if (!M[0]?.length) throw new Error("CCA needs a numeric matrix.");
   const p = M[0].length;
   if (nX < 1 || nX >= p) throw new Error("nX must leave at least one Y column.");
+  if (M.some((r) => r.length !== p || r.some((v) => !Number.isFinite(v)))) {
+    throw new Error("CCA matrix rows must be numeric and the same width.");
+  }
   const q = p - nX;
   const X = M.map((r) => r.slice(0, nX));
   const Y = M.map((r) => r.slice(nX));
 
-  // Standardize columns
   const stdize = (A: number[][]) => {
     const means = columnMeans(A);
     const sds = A[0].map((_, j) => stdev(A.map((r) => r[j]), true) || 1);
@@ -452,30 +470,23 @@ export function cca(M: number[][], nX: number) {
   const Rxx = cross(Xs, Xs);
   const Ryy = cross(Ys, Ys);
   const Rxy = cross(Xs, Ys);
-  const Ryx = transpose(Rxy);
 
-  // Regularize diagonals slightly for stability
-  for (let i = 0; i < nX; i++) Rxx[i][i] += 1e-8;
-  for (let i = 0; i < q; i++) Ryy[i][i] += 1e-8;
+  for (let i = 0; i < nX; i++) Rxx[i][i] += 1e-12;
+  for (let i = 0; i < q; i++) Ryy[i][i] += 1e-12;
 
-  const RxxInv = invert(Rxx);
-  const RyyInv = invert(Ryy);
-  // M = Rxx^{-1} Rxy Ryy^{-1} Ryx
-  const Mmat = matMul(matMul(matMul(RxxInv, Rxy), RyyInv), Ryx);
-  // Eigenvalues of M are ρ²
-  const { values } = eigenSymmetric(
-    // Symmetrize for Jacobi
-    Mmat.map((row, i) => row.map((v, j) => 0.5 * (v + Mmat[j][i]))),
-  );
+  // K = Rxx^{-1/2} Rxy Ryy^{-1/2}; singular values of K are canonical correlations
+  const K = matMul(matMul(invSqrtSym(Rxx), Rxy), invSqrtSym(Ryy));
   const k = Math.min(nX, q);
+  // Eigenvalues of K Kᵀ (or Kᵀ K) are ρ² — prefer the smaller Gram matrix
+  const gram =
+    nX <= q ? matMul(K, transpose(K)) : matMul(transpose(K), K);
+  const { values } = eigenSymmetric(gram, 400);
   const rhos = values.slice(0, k).map((v) => Math.sqrt(Math.max(0, Math.min(1, v))));
 
-  // Wilks' lambda approx for first k
   let wilks = 1;
   for (const r of rhos) wilks *= 1 - r * r;
   const df1 = nX * q;
   const df2 = n - 1.5 - (nX + q) / 2;
-  // Bartlett: -[n - 1 - (p+q+1)/2] ln Λ ~ χ²_{pq}
   const bartlett = -(n - 1 - (nX + q + 1) / 2) * Math.log(Math.max(wilks, 1e-15));
   const pValue = 1 - jStat.chisquare.cdf(bartlett, df1);
 
@@ -500,11 +511,105 @@ function olsFit(Xaug: number[][], y: number[]): { beta: number[]; sigma: number 
   return { beta, sigma };
 }
 
+/** Observed-data Tobit log-likelihood for left-censoring at `limit`. */
+function tobitLogLik(
+  beta: number[],
+  sigma: number,
+  X: number[][],
+  y: number[],
+  censored: boolean[],
+  limit: number,
+): number {
+  const Phi = (z: number) => Math.min(1 - 1e-15, Math.max(1e-15, jStat.normal.cdf(z, 0, 1)));
+  let ll = 0;
+  for (let i = 0; i < y.length; i++) {
+    const xb = X[i].reduce((s, v, j) => s + v * beta[j], 0);
+    if (censored[i]) {
+      ll += Math.log(Phi((limit - xb) / sigma));
+    } else {
+      const z = (y[i] - xb) / sigma;
+      ll += -0.5 * Math.log(2 * Math.PI) - Math.log(sigma) - 0.5 * z * z;
+    }
+  }
+  return ll;
+}
+
+/** Nelder–Mead maximizer for unconstrained θ (last coord = log σ). */
+function nelderMeadMax(fn: (theta: number[]) => number, start: number[], maxIter = 800): number[] {
+  const n = start.length;
+  const alpha = 1;
+  const gamma = 2;
+  const rho = 0.5;
+  const sigmaC = 0.5;
+  const simplex = Array.from({ length: n + 1 }, (_, i) => {
+    const p = start.slice();
+    if (i > 0) p[i - 1] += i === n ? 0.25 : Math.max(0.05, Math.abs(start[i - 1]) * 0.1 || 0.1);
+    return p;
+  });
+  const values = simplex.map((p) => fn(p));
+  for (let iter = 0; iter < maxIter; iter++) {
+    const order = values.map((_, i) => i).sort((a, b) => values[b] - values[a]);
+    const best = order[0];
+    const worst = order[n];
+    const second = order[1];
+    // centroid of all but worst
+    const c = Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const idx = order[i];
+      for (let j = 0; j < n; j++) c[j] += simplex[idx][j];
+    }
+    for (let j = 0; j < n; j++) c[j] /= n;
+    const xr = c.map((cj, j) => c[j] + alpha * (c[j] - simplex[worst][j]));
+    const fr = fn(xr);
+    if (fr > values[best]) {
+      const xe = c.map((cj, j) => c[j] + gamma * (xr[j] - c[j]));
+      const fe = fn(xe);
+      if (fe > fr) {
+        simplex[worst] = xe;
+        values[worst] = fe;
+      } else {
+        simplex[worst] = xr;
+        values[worst] = fr;
+      }
+    } else if (fr > values[second]) {
+      simplex[worst] = xr;
+      values[worst] = fr;
+    } else {
+      const xc = c.map((cj, j) =>
+        fr > values[worst]
+          ? c[j] + rho * (xr[j] - c[j])
+          : c[j] + rho * (simplex[worst][j] - c[j]),
+      );
+      const fc = fn(xc);
+      if (fc > values[worst]) {
+        simplex[worst] = xc;
+        values[worst] = fc;
+      } else {
+        for (let i = 0; i <= n; i++) {
+          if (i === best) continue;
+          simplex[i] = simplex[i].map((v, j) => simplex[best][j] + sigmaC * (v - simplex[best][j]));
+          values[i] = fn(simplex[i]);
+        }
+      }
+    }
+    // stop when simplex collapses
+    const spread = Math.max(
+      ...simplex.map((p) =>
+        Math.sqrt(p.reduce((s, v, j) => s + (v - simplex[best][j]) ** 2, 0)),
+      ),
+    );
+    if (spread < 1e-10) break;
+  }
+  const bestIdx = values.indexOf(Math.max(...values));
+  return simplex[bestIdx];
+}
+
 /**
- * Type I Tobit (left-censored at `limit`) via EM (Amemiya / Fair-style).
+ * Type I Tobit (left-censored at `limit`) by direct MLE.
+ * EM warm-start, then Nelder–Mead on the observed-data log-likelihood.
  * Rows: y, x1, x2, ...
  */
-export function tobitMLE(rows: number[][], limit = 0, iters = 60) {
+export function tobitMLE(rows: number[][], limit = 0, emIters = 40) {
   if (rows.length < 5) throw new Error("Need ≥5 rows as y,x1,x2,...");
   if (!rows[0] || rows[0].length < 2) throw new Error("Paste rows as y,x1,x2,...");
   const y = rows.map((r) => r[0]);
@@ -516,7 +621,6 @@ export function tobitMLE(rows: number[][], limit = 0, iters = 60) {
   const nCens = censored.filter(Boolean).length;
   if (nCens === n) throw new Error("All outcomes are censored; cannot estimate Tobit.");
 
-  // Start from OLS on all rows (censored y treated as limit) — stable
   let { beta, sigma } = olsFit(
     X,
     y.map((yi, i) => (censored[i] ? limit : yi)),
@@ -526,21 +630,19 @@ export function tobitMLE(rows: number[][], limit = 0, iters = 60) {
   const phi = (z: number) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
   const Phi = (z: number) => Math.min(1 - 1e-15, Math.max(1e-15, jStat.normal.cdf(z, 0, 1)));
 
-  for (let iter = 0; iter < iters; iter++) {
+  // EM warm start
+  for (let iter = 0; iter < emIters; iter++) {
     const yStar = Array(n).fill(0);
     for (let i = 0; i < n; i++) {
       const xb = X[i].reduce((s, v, j) => s + v * beta[j], 0);
-      if (!censored[i]) {
-        yStar[i] = y[i];
-      } else {
+      if (!censored[i]) yStar[i] = y[i];
+      else {
         const z = (limit - xb) / sigma;
-        const mills = phi(z) / Phi(z); // λ(z)
-        // E[y* | y* ≤ L] = xb - σ λ(z)
+        const mills = phi(z) / Phi(z);
         yStar[i] = xb - sigma * mills;
       }
     }
     beta = olsFit(X, yStar).beta;
-    // EM σ² = mean of E[(y*-xb)²]
     let ss = 0;
     for (let i = 0; i < n; i++) {
       const xb = X[i].reduce((s, v, j) => s + v * beta[j], 0);
@@ -551,21 +653,21 @@ export function tobitMLE(rows: number[][], limit = 0, iters = 60) {
         ss += sigma * sigma * Math.max(1e-8, 1 - z * mills - mills * mills);
       }
     }
-    sigma = Math.sqrt(ss / n) || sigma;
-    sigma = Math.max(sigma, 1e-4);
+    sigma = Math.max(Math.sqrt(ss / n) || sigma, 1e-4);
   }
 
-  // Observed-data log-likelihood
-  let ll = 0;
-  for (let i = 0; i < n; i++) {
-    const xb = X[i].reduce((s, v, j) => s + v * beta[j], 0);
-    if (censored[i]) {
-      ll += Math.log(Phi((limit - xb) / sigma));
-    } else {
-      const z = (y[i] - xb) / sigma;
-      ll += -0.5 * Math.log(2 * Math.PI) - Math.log(sigma) - 0.5 * z * z;
-    }
-  }
+  // Direct MLE polish: θ = [β, log σ]
+  const start = [...beta, Math.log(sigma)];
+  const obj = (theta: number[]) => {
+    const b = theta.slice(0, -1);
+    const sig = Math.exp(theta[theta.length - 1]);
+    if (!(sig > 0) || b.some((v) => !Number.isFinite(v))) return -Infinity;
+    return tobitLogLik(b, sig, X, y, censored, limit);
+  };
+  const opt = nelderMeadMax(obj, start);
+  beta = opt.slice(0, -1);
+  sigma = Math.exp(opt[opt.length - 1]);
+  const ll = tobitLogLik(beta, sigma, X, y, censored, limit);
 
   return {
     beta,

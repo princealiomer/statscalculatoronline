@@ -644,7 +644,9 @@ export const seoBySlug: Record<string, SeoTarget> = {
     ],
   },
   "interquartile-range-calculator": {
-    metaTitle: "Interquartile Range (IQR) Calculator",
+    metaTitle: "IQR Calculator",
+    serpTitle: "IQR Calculator — Interquartile Range",
+    brandMode: "none",
     keywords: [
       "iqr calculator",
       "iqr calculation",
@@ -657,6 +659,18 @@ export const seoBySlug: Record<string, SeoTarget> = {
       "interquartile range on calculator",
     ],
     blurb: "Free IQR calculator — find Q1, Q3, and interquartile range from your data.",
+  },
+  "levenes-test-calculator": {
+    metaTitle: "Brown–Forsythe Test",
+    serpTitle: "Brown–Forsythe (Levene) Test Calculator",
+    brandMode: "none",
+    keywords: [
+      "brown forsythe test calculator",
+      "levene test calculator",
+      "equality of variances calculator",
+      "homogeneity of variance test",
+    ],
+    blurb: "Brown–Forsythe (median-centered Levene) test for equality of variances across groups.",
   },
   "quartile-calculator": {
     keywords: [

@@ -244,6 +244,15 @@ export const SAMPLE_BY_ENGINE: Record<string, Record<string, string>> = {
   "gage-rr": { data: GAGE },
   "process-cap-nonnormal": { data: UNI, lsl: "8", usl: "28" },
   "process-cap": { data: UNI, lsl: "8", usl: "28" },
+  // Multi-row matrix (single comma line is one observation — clustering needs ≥2 rows)
+  "hierarchical-cluster": {
+    data: "1,2\n1.5,1.8\n5,8\n8,8\n1,0.6\n9,11",
+    k: "2",
+  },
+  kmeans: {
+    data: "1,2\n1.5,1.8\n5,8\n8,8\n1,0.6\n9,11",
+    k: "2",
+  },
 
   // Grades
   gpa: { data: "A, 3\nB+, 4\nA-, 3" },

@@ -4,6 +4,7 @@ import { categoryGuides } from "./byCategory";
 import { engineGuides } from "./byEngine";
 import { engineExtras } from "./engineExtras";
 import { clusterEngineGuides } from "./clusterRemediation";
+import { fallbackEngineGuides } from "./fallbackRemediation";
 import { getSlugGuide } from "./bySlug";
 import { domainFor } from "./domains";
 import { buildOutline } from "./outline";
@@ -45,7 +46,7 @@ const FORMULA_ALIASES: Record<string, string> = {
   "chi-gof": "chi-square",
   "chi-ind": "chi-square",
   "sample-size-fpc": "sample-size",
-  "stratified-n": "sample-size",
+  // stratified-n is survey-n + FPC — own formulas in engineExtras (do not alias sample-size)
   "compound-interest": "compound",
   "loan-payment": "loan",
   amortization: "loan",
@@ -82,7 +83,9 @@ function mergeGuide(
 
 /** Own-key guides only — never pull overview from a different engine. */
 function ownEngineGuide(engine: string): Partial<CalculatorGuideContent> {
+  // fallbackRemediation is weakest; engineExtras / cluster win when present.
   return {
+    ...(fallbackEngineGuides[engine] ?? {}),
     ...(engineGuides[engine] ?? {}),
     ...(engineExtras[engine] ?? {}),
     ...(clusterEngineGuides[engine] ?? {}),
@@ -191,24 +194,37 @@ function interpretationForDomain(
   }
 }
 
+function cleanDescription(desc: string): string {
+  return desc
+    .replace(/\.*$/, "")
+    .replace(
+      /^(compute|calculates?|convert|find|get|generate|plan|assess|compare|pick|draw|plot|test|evaluate|solve|return)\s+/i,
+      "",
+    )
+    .trim();
+}
+
 function buildFallback(calc: CalculatorDef): CalculatorGuideContent {
   const cat = categoryGuides[calc.category] ?? {};
   const domain = domainFor(calc.category);
   const title = calc.title.replace(/\s+calculator$/i, "").trim();
-  const desc = calc.description.replace(/\.*$/, "").trim();
+  const topic = (() => {
+    const d = cleanDescription(calc.description);
+    return d ? d.charAt(0).toLowerCase() + d.slice(1) : title.toLowerCase();
+  })();
+
+  // Prefer a short definitional overview over the old “reports … from labeled inputs” template.
+  const overview = `${title} is a free online calculator for ${topic}. Enter the labeled inputs, click Calculate, and read the primary result with transparent working steps.`;
 
   return {
-    overview: `${title} is the on-page calculator for ${desc.charAt(0).toLowerCase()}${desc.slice(1)}. Enter the labeled inputs, then read the primary result and step-by-step working.`,
+    overview,
     whenToUse:
       cat.whenToUse ??
-      `Use this page when your question matches ${title.toLowerCase()} and you want a transparent, formula-backed result.`,
+      `Use this ${title} tool when you specifically need ${topic} rather than a related calculator.`,
     howTo: howToFromFields(calc),
     formulas: formulasForEngine(calc.engine, calc.title),
     interpretation: interpretationForDomain(domain, calc.category, cat.interpretation),
-    tips: [
-      ...(cat.tips ?? []).slice(0, 2),
-      `Stay on this ${title} page for the matching inputs; related tools are linked below.`,
-    ],
+    tips: [...(cat.tips ?? []).slice(0, 2)],
   };
 }
 

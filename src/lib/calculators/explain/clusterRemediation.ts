@@ -717,7 +717,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "two-way-anova": {
     overview:
-      "Two-way ANOVA models factors A, B, and A×B on a continuous y. Paste one row per observation as y, FactorA, FactorB to read main-effect and interaction F tests.",
+      "Two-way ANOVA models factors A, B, and A×B on a continuous y. This page reports Type II sums of squares (main effects ignore interaction; A×B after both mains)—matching statsmodels/R for balanced designs. Paste one row per observation as y, FactorA, FactorB.",
     formulas: [
       { label: "Two-factor model", latex: "y_{ijk}=\\mu+\\alpha_i+\\beta_j+(\\alpha\\beta)_{ij}+\\varepsilon_{ijk}" },
     ],
@@ -725,7 +725,7 @@ export const clusterEngineGuides: Record<string, Partial<CalculatorGuideContent>
   },
   "three-way-anova": {
     overview:
-      "Three-way ANOVA includes three factors and their interactions. Paste rows as y, A, B, C to read main effects and two- and three-way interaction F statistics.",
+      "Three-way ANOVA includes three factors and their interactions using Type II sums of squares (mains adjusted for other mains and non-containing interactions). Paste rows as y, A, B, C.",
     formulas: [{ label: "Three-factor sketch", latex: "y=\\mu+A+B+C+AB+AC+BC+ABC+\\varepsilon" }],
     example: "Drug × dose × sex on response: a three-way interaction means the drug×dose pattern differs by sex.",
   },
@@ -977,10 +977,10 @@ export const clusterSlugGuides: Record<string, SlugGuide> = {
     lead: "Repeated-measures ANOVA tests within-subject factor levels on the same units with a within-subjects F statistic.",
   },
   "three-way-anova-calculator": {
-    lead: "Three-way ANOVA models three factors and their interactions—paste y, A, B, C rows for interaction F tests.",
+    lead: "Three-way ANOVA (Type II SS) for three factors and interactions—paste y, A, B, C rows to read main-effect and interaction F tests.",
   },
   "two-way-anova-calculator": {
-    lead: "Two-way ANOVA models two factors and A×B interaction—paste y, FactorA, FactorB rows for main and interaction effects.",
+    lead: "Two-way ANOVA (Type II SS) for factors A, B, and A×B—paste y, FactorA, FactorB rows; mains ignore interaction, matching statsmodels for balanced data.",
   },
   "scheffe-test-calculator": {
     lead: "Scheffé’s method controls family-wise error for pairwise and complex contrasts after ANOVA.",
