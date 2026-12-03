@@ -263,8 +263,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "multinomial": {
       const n = Math.floor(num(input, "n", 10));
-      const probs = parseNumbers(input.probs ?? "0.2,0.3,0.5");
-      const counts = parseNumbers(input.counts ?? "2,3,5");
+      const probs = parseNumbers(input.probs || "0.2,0.3,0.5");
+      const counts = parseNumbers(input.counts || "2,3,5");
       if (probs.length !== counts.length) throw new Error("probs and counts must have equal length.");
       if (Math.abs(probs.reduce((a, b) => a + b, 0) - 1) > 1e-6) throw new Error("Probabilities must sum to 1.");
       if (counts.reduce((a, b) => a + b, 0) !== n) throw new Error("Counts must sum to n.");

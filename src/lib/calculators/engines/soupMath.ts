@@ -146,8 +146,11 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       if (![nominal, measured, tol].every(Number.isFinite) || nominal === 0) {
         throw new Error("Enter nominal, measured, and tolerance %.");
       }
+      if (tol < 0) {
+        throw new Error("Enter a non-negative tolerance percent.");
+      }
       const err = ((measured - nominal) / Math.abs(nominal)) * 100;
-      const within = Math.abs(err) <= Math.abs(tol);
+      const within = Math.abs(err) <= tol;
       return ok(
         [
           { label: "Nominal", value: fmt(nominal) },
@@ -156,7 +159,7 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
           { label: "Error", value: `${fmt(err)}%` },
           { label: "Within tolerance?", value: within ? "Yes" : "No" },
         ],
-        [{ title: "Tolerance check", detail: `|error| ${within ? "≤" : ">"} ${fmt(Math.abs(tol))}%` }],
+        [{ title: "Tolerance check", detail: `|error| ${within ? "≤" : ">"} ${fmt(tol)}%` }],
       );
     }
 

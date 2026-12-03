@@ -101,11 +101,23 @@ export function marginOfError(opts: {
   level?: number;
 }) {
   const level = opts.level ?? 0.95;
+  if (!Number.isFinite(opts.n) || opts.n <= 0) {
+    throw new Error("Enter sample size n > 0.");
+  }
+  if (!Number.isFinite(level) || level <= 0 || level >= 1) {
+    throw new Error("Enter a confidence level between 0 and 1 (e.g. 0.95).");
+  }
   const z = jStat.normal.inv(1 - (1 - level) / 2, 0, 1);
   if (opts.kind === "mean") {
     const sd = opts.sd ?? 1;
+    if (!Number.isFinite(sd) || sd <= 0) {
+      throw new Error("Enter a standard deviation greater than 0.");
+    }
     return { moe: z * (sd / Math.sqrt(opts.n)), z, level };
   }
   const p = opts.p ?? 0.5;
+  if (!Number.isFinite(p) || p < 0 || p > 1) {
+    throw new Error("Enter a proportion p between 0 and 1.");
+  }
   return { moe: z * Math.sqrt((p * (1 - p)) / opts.n), z, level };
 }

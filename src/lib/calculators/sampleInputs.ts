@@ -190,7 +190,21 @@ export const SAMPLE_BY_ENGINE: Record<string, Record<string, string>> = {
   "chart-area": { data: UNI },
   "chart-density": { data: UNI },
   "chart-dot": { data: UNI },
-  "chart-violin": { data: UNI },
+  "chart-violin": {
+    data: `Group A: 10, 11, 12, 12, 13, 14, 15, 16
+Group B: 18, 19, 20, 20, 21, 22, 23, 24
+Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
+  },
+  "chart-forest": {
+    data: "0.42, 0.21, 0.63\n0.15, -0.05, 0.35\n0.55, 0.30, 0.80\n0.28, 0.05, 0.51",
+  },
+  "chart-roc": {
+    data: "0.1,0\n0.25,0\n0.4,0\n0.35,1\n0.55,0\n0.6,1\n0.75,1\n0.85,1\n0.2,0\n0.9,1",
+  },
+  "chart-sankey": {
+    data: "0,1,40\n0,2,25\n1,3,30\n1,4,10\n2,3,20\n2,4,5",
+  },
+  "chart-venn": { data: "40, 35, 12" },
   "chart-qq": { data: UNI },
   "chart-pareto": { data: UNI },
   "chart-lollipop": { data: UNI },
@@ -306,6 +320,27 @@ export const SAMPLE_BY_ENGINE: Record<string, Record<string, string>> = {
   "odds-convert": { a: "5", b: "2" },
   "dist-binom": { k: "3", n: "10", p: "0.4" },
   "dist-hyper": { k: "2", N: "50", K: "10", n: "5" },
+
+  // Sample buttons that previously fell back to UNI / empty fields
+  mediator: { data: "10,2,3\n12,3,4\n9,1,2\n15,5,6\n11,2,3\n14,4,5" },
+  moderator: { data: "10,2,1\n12,3,0\n9,1,1\n15,5,0\n11,2,1\n14,4,0" },
+  "response-rate": { responses: "72", invited: "100" },
+  "vote-percent": { data: "120, 95, 40" },
+  bartlett: { data: "1,2,3,4\n\n5,6,7,9\n\n2,3,3,4" },
+  "hartley-fmax": { data: "1,2,3,4\n\n5,6,7,9\n\n2,3,3,4" },
+  bonferroni: { pvalues: "0.01, 0.04, 0.20", alpha: "0.05" },
+  "chi-homogeneity": { data: "20,30,25\n18,22,40" },
+  "one-sample-z": { data: UNI, mu0: "16", sigma: "3" },
+  "roc-auc": {
+    data: "0.1,0\n0.4,0\n0.35,1\n0.8,1\n0.6,1\n0.2,0",
+    threshold: "0.5",
+  },
+  "basic-prob": { pA: "0.3", pB: "0.4", pAandB: "0.1" },
+  "expected-value": { values: "1,2,3,4", probs: "0.1,0.2,0.3,0.4" },
+  multinomial: { n: "10", probs: "0.2,0.3,0.5", counts: "2,3,5" },
+  vif: { data: "1,2,3\n2,3,5\n3,3,6\n4,5,8\n5,5,9\n6,7,11" },
+  "fleiss-kappa": { data: "0,1,2\n1,1,1\n2,0,1\n0,2,1" },
+  moe: { kind: "proportion", n: "100", p: "0.5", level: "0.95" },
 };
 
 const FIELD_FALLBACKS: Record<string, string> = {
@@ -340,6 +375,7 @@ export function sampleValuesFor(
 
   for (const f of fields) {
     if (byEngine[f.name] != null) next[f.name] = byEngine[f.name];
+    else if (f.defaultValue != null && f.defaultValue !== "") next[f.name] = f.defaultValue;
     else if (FIELD_FALLBACKS[f.name] != null) next[f.name] = FIELD_FALLBACKS[f.name];
     else if (f.type === "textarea" && f.name === "data") next[f.name] = UNI;
   }

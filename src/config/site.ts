@@ -28,7 +28,7 @@ export const siteConfig = {
    * Stable site-level content date (do not bump on routine deploys).
    * Update only when homepage / about / catalog copy meaningfully changes.
    */
-  contentUpdated: "2026-12-02",
+  contentUpdated: "2026-12-03",
   /** Search Console HTML-tag verification content */
   googleSiteVerification: "JGq8tz4ab7qaJgvaz0TguRXWR33ow1K7Q1J6DvLq4qI",
   /** Google Tag Manager container */

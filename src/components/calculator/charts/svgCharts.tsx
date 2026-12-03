@@ -43,9 +43,79 @@ export function BoxPlotSvg({ nums }: { nums: number[] }) {
   );
 }
 
-export function ViolinSvg({ nums }: { nums: number[] }) {
+function singleViolinPath(nums: number[], cx: number, halfMax: number) {
   const stats = boxStats(nums);
   const kde = kdeSilverman(nums, 50);
+  if (!stats || kde.length < 2) return null;
+  const maxDens = Math.max(...kde.map((p) => p.y), 1e-9);
+  const yScale = scaleLinear([stats.min, stats.max], [CHART_H - 40, 60]);
+  const points = kde
+    .map((p, i) => {
+      const half = (p.y / maxDens) * halfMax;
+      return i === 0 ? `M ${cx - half} ${yScale(p.x)}` : `L ${cx - half} ${yScale(p.x)}`;
+    })
+    .join(" ");
+  const mirror = [...kde]
+    .reverse()
+    .map((p) => {
+      const half = (p.y / maxDens) * halfMax;
+      return `L ${cx + half} ${yScale(p.x)}`;
+    })
+    .join(" ");
+  const q1y = yScale(stats.q1);
+  const q3y = yScale(stats.q3);
+  const medY = yScale(stats.median);
+  return (
+    <g>
+      <path d={`${points} ${mirror} Z`} fill="#0f766e44" stroke={TEAL} strokeWidth={1.5} />
+      <rect
+        x={cx - 8}
+        y={Math.min(q1y, q3y)}
+        width={16}
+        height={Math.max(2, Math.abs(q3y - q1y))}
+        fill="#ffffffcc"
+        stroke={TEAL}
+        strokeWidth={2}
+      />
+      <line x1={cx - 8} y1={medY} x2={cx + 8} y2={medY} stroke="#134e4a" strokeWidth={2} />
+    </g>
+  );
+}
+
+export function ViolinSvg({
+  nums,
+  groups,
+  labels,
+}: {
+  nums?: number[];
+  groups?: number[][];
+  labels?: string[];
+}) {
+  if (groups && groups.length >= 2) {
+    const pad = 48;
+    const slot = (640 - pad * 2) / groups.length;
+    const halfMax = Math.min(56, slot * 0.35);
+    return (
+      <SvgFrame>
+        {groups.map((g, i) => {
+          const cx = pad + slot * (i + 0.5);
+          const body = singleViolinPath(g, cx, halfMax);
+          return (
+            <g key={labels?.[i] ?? i}>
+              {body}
+              <text x={cx} y={CHART_H - 16} textAnchor="middle" fontSize={11} fill="#134e4a">
+                {(labels?.[i] ?? `Group ${i + 1}`).slice(0, 14)}
+              </text>
+            </g>
+          );
+        })}
+      </SvgFrame>
+    );
+  }
+
+  const data = nums ?? [];
+  const stats = boxStats(data);
+  const kde = kdeSilverman(data, 50);
   if (!stats || kde.length < 2) return null;
   const pad = 56;
   const w = 640 - pad * 2;
@@ -271,6 +341,15 @@ export function VennSvg({ sizes }: { sizes: number[] }) {
       <circle cx={260} cy={CHART_H / 2 - 20} r={r1} fill="#0f766e44" stroke={TEAL} />
       <circle cx={380} cy={CHART_H / 2 - 20} r={r2} fill="#14b8a644" stroke="#0d9488" />
       <circle cx={320} cy={CHART_H / 2 + 50} r={r3} fill="#5eead433" stroke="#2dd4bf" />
+      <text x={220} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="#134e4a">
+        {a}
+      </text>
+      <text x={420} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="#134e4a">
+        {b}
+      </text>
+      <text x={320} y={CHART_H / 2 + 55} textAnchor="middle" fontSize={12} fill="#134e4a">
+        {c}
+      </text>
     </SvgFrame>
   );
 }

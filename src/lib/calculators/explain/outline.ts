@@ -399,6 +399,6 @@ export function buildOutline(
     uiTips,
     lead: slug?.lead,
     references: slug?.references,
-    reviewedAt: slug ? "2026-12-02" : undefined,
+    reviewedAt: slug ? "2026-12-03" : undefined,
   };
 }

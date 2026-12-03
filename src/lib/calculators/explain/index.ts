@@ -220,7 +220,7 @@ function buildFallback(calc: CalculatorDef): CalculatorGuideContent {
     overview,
     whenToUse:
       cat.whenToUse ??
-      `Use this ${title} tool when you specifically need ${topic} rather than a related calculator.`,
+      `Use ${title} when you need ${topic}.`,
     howTo: howToFromFields(calc),
     formulas: formulasForEngine(calc.engine, calc.title),
     interpretation: interpretationForDomain(domain, calc.category, cat.interpretation),

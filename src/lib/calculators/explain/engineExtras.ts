@@ -936,7 +936,9 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   rng: {
     overview:
       "A random number generator draws values from a chosen range for sampling demos and classroom exercises. Browser draws are fine for casual use—not cryptographic secrets.",
-    formulas: [],
+    formulas: [
+      { label: "Uniform integer draw", latex: "X\\sim U\\{a,a+1,\\ldots,b\\}" },
+    ],
     tips: ["Re-click to draw a new independent value."],
   },
   "percent-change": {
@@ -1202,7 +1204,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
         latex: "n'=\\dfrac{n_0}{1+(n_0-1)/N}",
       },
     ],
-    example: "p=0.5, E=0.05, 95% → n₀≈384; with N=2000, n′≈320.",
+    example: "p=0.5, E=0.05, 95% → n₀≈384; with N=2000, n′≈323.",
   },
   "hierarchical-cluster": {
     overview:

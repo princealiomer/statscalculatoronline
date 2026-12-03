@@ -68,6 +68,9 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   "box-behnken": {
     overview: "Box–Behnken design planning counts runs for a response-surface design with three-level factors using the 3^n corner/edge scheme. It helps you budget lab trials when you need curvature estimates with fewer runs than a full factorial.",
     whenToUse: "Use when scaling a DoE past two levels but wanting smaller run counts than central composite designs.",
+    formulas: [
+      { label: "Box–Behnken runs", latex: "N=2k(k-1)+n_c" },
+    ],
   },
 
   "cagr": {
@@ -89,6 +92,9 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   "central-composite": {
     overview: "Central Composite Design helps plan CCD run counts for k factors before you run the study. Treat outputs as planning estimates—confirm aliasing, blocking, and power assumptions against your protocol.",
     whenToUse: "Use when scoping runs or allocation before collecting experimental data.",
+    formulas: [
+      { label: "CCD runs", latex: "N=2^{k}+2k+n_c" },
+    ],
   },
 
   "char-count": {
@@ -129,7 +135,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "complete-square": {
-    overview: "Completing the Square evaluates Rewrite ax²+bx+c in vertex form numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Completing the Square rewrites ax²+bx+c into vertex form from the coefficients you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -203,17 +209,17 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "dec-to-frac": {
-    overview: "Decimal to Fraction performs Approximate a decimal as a fraction with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Decimal to Fraction approximates a decimal as a simplified fraction with step-by-step arithmetic where shown.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "decimal-time": {
-    overview: "Decimal to Time performs Convert decimal hours to H:MM with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Decimal to Time converts decimal hours to H:MM with step-by-step arithmetic where shown.",
     whenToUse: "Use for calendar, duration, or clock-format conversions on the labeled fields.",
   },
 
   "decimal-to-percent": {
-    overview: "Decimal to Percent performs Convert a decimal to a percentage with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Decimal to Percent converts a decimal to a percentage with step-by-step arithmetic where shown.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
@@ -245,7 +251,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "diff-squares": {
-    overview: "Difference of Squares evaluates a² − b² and factored form numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Difference of Squares evaluates a² − b² and its factored form from the values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -256,7 +262,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "dot-product": {
-    overview: "Dot Product evaluates Dot product of two vectors numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Dot Product computes the scalar product of two vectors from the components you enter.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -294,12 +300,12 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "expanded-form": {
-    overview: "Expanded Form handles Write a number in expanded form for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Expanded Form writes a number in expanded place-value form for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "exponent": {
-    overview: "Exponent evaluates Compute base^exponent numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Exponent computes base^exponent numerically from the values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic results instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -321,7 +327,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "factors": {
-    overview: "Factors handles List all positive factors of n for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Factors lists all positive factors of n for classroom-style integers. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -338,50 +344,53 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   "fleiss-kappa": {
     overview: "Fleiss’ kappa measures agreement among multiple raters on nominal categories beyond chance. Paste the rating matrix counted by subject and category to read κ and an interpretive note for multi-rater reliability studies.",
     whenToUse: "Use when three or more raters classify the same items into fixed categories.",
+    formulas: [
+      { label: "Fleiss κ", latex: "\\kappa=(\\bar{P}-P_e)/(1-P_e)" },
+    ],
   },
 
   "frac-add": {
-    overview: "Add Fractions performs Add two fractions and simplify with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Add Fractions adds two fractions and simplifies the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-average": {
-    overview: "Fractions Average performs Average two fractions and simplify the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Fractions Average averages two fractions and simplifies the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-compare": {
-    overview: "Compare Fractions performs Compare two fractions with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Compare Fractions compares two fractions with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-div": {
-    overview: "Divide Fractions performs Divide two fractions and simplify with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Divide Fractions divides two fractions and simplifies the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-mul": {
-    overview: "Multiply Fractions performs Multiply two fractions and simplify with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Multiply Fractions multiplies two fractions and simplifies the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-simplify": {
-    overview: "Simplify Fractions performs Reduce a fraction to lowest terms with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Simplify Fractions reduces a fraction to lowest terms with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-sub": {
-    overview: "Subtract Fractions performs Subtract two fractions and simplify with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Subtract Fractions subtracts two fractions and simplifies the result with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "frac-to-dec": {
-    overview: "Fraction to Decimal performs Convert a fraction to decimal and percent with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Fraction to Decimal converts a fraction to decimal and percent with step-by-step arithmetic where shown.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
   "fraction-to-percent": {
-    overview: "Fraction to Percent performs Convert a fraction to a percentage with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Fraction to Percent converts a fraction to a percentage with step-by-step arithmetic where shown.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
@@ -412,27 +421,27 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "gcf": {
-    overview: "GCF / GCD handles Greatest common factor of integers for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "GCF / GCD finds the greatest common factor of integers for classroom-style problems. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "geo-annulus": {
-    overview: "Annulus computes Area of a ring between two radii for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Annulus computes the area of a ring between two radii for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-midpoint": {
-    overview: "Midpoint computes Midpoint of a line segment for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Midpoint computes the midpoint of a line segment for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-parallelogram": {
-    overview: "Parallelogram computes Area from base and height for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Parallelogram computes area from base and height for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-pythagorean": {
-    overview: "Pythagorean Theorem computes Solve for hypotenuse or a leg for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Pythagorean Theorem solves for the hypotenuse or a leg for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
     formulas: [
           {
@@ -443,32 +452,32 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "geo-rhombus": {
-    overview: "Rhombus computes Area and side from diagonals for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Rhombus computes area and side length from the diagonals for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-right-triangle": {
-    overview: "Right Triangle computes Hypotenuse, area, and perimeter for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Right Triangle computes hypotenuse, area, and perimeter for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-slope": {
-    overview: "Slope computes Slope and angle between two points for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Slope computes the slope and angle between two points for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-square": {
-    overview: "Square computes Area, perimeter, and diagonal for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Square computes area, perimeter, and diagonal for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-trapezoid": {
-    overview: "Trapezoid computes Area from bases and height for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Trapezoid computes area from bases and height for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
   },
 
   "geo-triangle": {
-    overview: "Triangle (Heron) computes Area and perimeter from three sides for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
+    overview: "Triangle (Heron) computes area and perimeter from three sides for a standard plane figure when you supply the measurements requested on the form. Verify that height, base, and radii use the same length unit before comparing area to real-world surveys.",
     whenToUse: "Use when you have the labeled measurements for a standard plane figure.",
     formulas: [
           {
@@ -511,7 +520,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "improper-to-mixed": {
-    overview: "Improper to Mixed performs Convert an improper fraction to a mixed number with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Improper to Mixed converts an improper fraction to a mixed number with step-by-step arithmetic where shown.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
@@ -547,7 +556,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "lcm-calc": {
-    overview: "LCM handles Least common multiple of integers for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "LCM finds the least common multiple of integers for classroom-style problems. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -557,7 +566,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "log-eq": {
-    overview: "Logarithm evaluates log base b of a, plus ln and log10 numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Logarithm evaluates log base b of a, plus ln and log10, from the values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic results instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
   },
 
@@ -588,7 +597,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "mixed-to-improper": {
-    overview: "Mixed to Improper performs Convert a mixed number to an improper fraction with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Mixed to Improper converts a mixed number to an improper fraction with step-by-step arithmetic where shown.",
     whenToUse: "Use when checking fraction arithmetic or format conversions by hand.",
   },
 
@@ -604,7 +613,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "modulo": {
-    overview: "Modulo handles a mod b with quotient and remainder for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Modulo computes a mod b with quotient and remainder for classroom-style integers. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -636,7 +645,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "nth-root": {
-    overview: "Nth Root evaluates Compute the n-th root of x numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Nth Root computes the n-th root of x numerically from the values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic results instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -673,22 +682,22 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "percent-decrease": {
-    overview: "Percentage Decrease performs Decrease a value by a given percent with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Percentage Decrease decreases a value by a given percent with step-by-step arithmetic where shown.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
   "percent-to-decimal": {
-    overview: "Percent to Decimal performs Convert a percentage to a decimal with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Percent to Decimal converts a percentage to a decimal with step-by-step arithmetic where shown.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
   "percent-to-fraction": {
-    overview: "Percent to Fraction performs Convert a percentage to a simplified fraction with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Percent to Fraction converts a percentage to a simplified fraction with step-by-step arithmetic where shown.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
   "percent-tolerance": {
-    overview: "Percent Tolerance performs Check whether a measurement is within tolerance with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Percent Tolerance checks whether a measurement is within a stated percent tolerance of the nominal value.",
     whenToUse: "Use when translating between percent, decimal, and fraction forms in one step.",
   },
 
@@ -748,7 +757,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-emc2": {
-    overview: "E = mc² evaluates Mass–energy equivalence from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "E = mc² evaluates mass–energy equivalence from mass inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -759,7 +768,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-hooke": {
-    overview: "Hooke’s Law evaluates Spring force and elastic PE from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "Hooke’s Law evaluates spring force and elastic potential energy from the labeled inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -770,7 +779,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-kinetic": {
-    overview: "Kinetic Energy evaluates KE = ½mv² from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "Kinetic Energy evaluates KE = ½mv² from mass and speed inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -792,7 +801,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-pressure": {
-    overview: "Pressure evaluates P = F / A from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "Pressure evaluates P = F / A from force and area inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -825,7 +834,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-weight": {
-    overview: "Weight evaluates W = m·g from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "Weight evaluates W = m·g from mass inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -836,7 +845,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "phys-work": {
-    overview: "Work evaluates W = F·d from mass, length, time, or force inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
+    overview: "Work evaluates W = F·d from force and distance inputs in consistent units. Use it to sanity-check lab setups after you align unit prefixes with the labels on the page.",
     whenToUse: "Use when plugging given SI (or labeled) values into the shown physics relation.",
     formulas: [
           {
@@ -852,13 +861,16 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "place-value": {
-    overview: "Place Value handles Break a number into place values for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Place Value breaks a number into place values for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "plackett-burman": {
     overview: "Plackett–Burman screening counts runs for estimating main effects of many factors at two levels with a fractional foldover design. It prioritizes factor screening over curvature when you cannot afford 2^k corners.",
     whenToUse: "Use when you need a compact two-level screening matrix before factorial follow-up.",
+    formulas: [
+      { label: "Screening runs", latex: "N\\approx k+1\\ (\\mathrm{multiple\\ of\\ }4)" },
+    ],
   },
 
   "ppi-calc": {
@@ -878,12 +890,12 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "prime-factors": {
-    overview: "Prime Factors handles Prime factorization of n for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Prime Factors computes the prime factorization of n for classroom-style integers. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "primes-list": {
-    overview: "Prime Numbers List handles List primes up to a limit for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Prime Numbers List lists primes up to a limit for classroom-style integers. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -899,7 +911,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "radical-simplify": {
-    overview: "Simplify Radicals evaluates Pull perfect squares out of √n numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Simplify Radicals pulls perfect squares out of √n from the value you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic results instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
   },
 
@@ -921,10 +933,13 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   "randomize": {
     overview: "The randomization calculator assigns experimental units to treatment arms with optional balance constraints. It produces a reproducible allocation table for lab or classroom designs before you collect outcomes.",
     whenToUse: "Use when you need an impartial assignment list rather than ad hoc alternating treatments.",
+    formulas: [
+      { label: "Equal allocation chance", latex: "P(\\mathrm{arm}=i)=1/k" },
+    ],
   },
 
   "ratio-simplify": {
-    overview: "Ratio Simplifier handles Simplify a:b using GCD for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Ratio Simplifier simplifies a:b using the GCD for classroom-style integers. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -954,7 +969,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "rounding": {
-    overview: "Rounding handles Round, floor, ceil, and truncate for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Rounding applies round, floor, ceil, and truncate for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -980,18 +995,21 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "sci-notation": {
-    overview: "Scientific Notation handles Convert a number to scientific notation for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Scientific Notation converts a number to scientific notation for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "sig-figs": {
-    overview: "Significant Figures handles Count significant figures in a number for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Significant Figures counts significant figures in a number for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
   "slope-test": {
     overview: "Regression Slope Test fits t-test and CI for the slope to pasted numeric columns by the method named on the form. Review coefficients, fit statistics, and residuals before extrapolating beyond the observed x range.",
     whenToUse: "Use when paired numeric columns match the regression family on the form.",
+    formulas: [
+      { label: "Slope t-test", latex: "t=\\dfrac{b_1}{\\mathrm{SE}(b_1)}" },
+    ],
   },
 
   "slr": {
@@ -1011,7 +1029,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "speed-distance-time": {
-    overview: "Speed Distance Time handles Solve for speed, distance, or time for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Speed Distance Time solves for speed, distance, or time from the labeled inputs. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 
@@ -1026,7 +1044,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "square-root": {
-    overview: "Square Root evaluates Compute √x numerically from the coefficients and values you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic factoring instead of floats.",
+    overview: "Square Root computes the square root of x numerically from the value you enter. Read the printed steps when shown, and use exact algebra tools if you need symbolic results instead of floats.",
     whenToUse: "Use for symbolic numeric evaluation on the exact form shown on the page.",
     formulas: [
           {
@@ -1078,7 +1096,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "time-to-decimal": {
-    overview: "Time to Decimal performs Convert H:MM to decimal hours with step-by-step arithmetic where shown. Enter numerators and denominators exactly as printed so GCD reduction and mixed-number forms stay consistent with your worksheet.",
+    overview: "Time to Decimal converts H:MM to decimal hours with step-by-step arithmetic where shown.",
     whenToUse: "Use for calendar, duration, or clock-format conversions on the labeled fields.",
   },
 
@@ -1098,7 +1116,7 @@ export const fallbackEngineGuides: Record<string, Partial<CalculatorGuideContent
   },
 
   "unit-rate": {
-    overview: "Unit Rate handles Compute a per-1 unit rate for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
+    overview: "Unit Rate computes a per-1 unit rate for classroom-style integers and decimals. It is meant for quick verification of by-hand work, not symbolic proof or arbitrary-precision number theory.",
     whenToUse: "Use for elementary number tasks without opening a full CAS.",
   },
 

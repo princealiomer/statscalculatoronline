@@ -40,7 +40,10 @@ export function seoTitle(pageTitle: string, max = TITLE_MAX, brandMode: BrandMod
 
   const suffix = ` | ${siteConfig.name}`;
   const budget = Math.max(12, max - suffix.length);
-  if (left.length > budget) left = clampText(left, budget);
+  // Prefer a full tool name without brand over a truncated name with brand.
+  if (left.length > budget) {
+    return left.length <= max ? left : clampText(left, max);
+  }
   return `${left}${suffix}`;
 }
 

@@ -5,6 +5,16 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   compress: true,
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.statscalculatoronline.com" }],
+        destination: "https://statscalculatoronline.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
   /**
    * Long cache lives for rare-changing calculator content.
    * Prefer deploy-time freshness over short ISR revalidation (fewer durable writes).

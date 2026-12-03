@@ -28,7 +28,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { parseMatrix, parseNumbers, parsePaired } from "@/lib/stats/parse";
+import { parseGroups, parseMatrix, parseNumbers, parsePaired } from "@/lib/stats/parse";
 import { frequencyTable, mean, stdev } from "@/lib/stats/descriptive";
 import type { CalcResult } from "@/lib/stats/format";
 import jStat from "jstat";
@@ -315,6 +315,13 @@ function buildChart(engine: string, values: Record<string, string>): { title: st
   }
 
   if (engine === "chart-violin") {
+    const { labels, groups } = parseGroups(raw);
+    if (groups.length >= 2 && groups.every((g) => g.length >= 2)) {
+      return {
+        title: "Violin plot",
+        chart: <ViolinSvg groups={groups} labels={labels} />,
+      };
+    }
     const nums = parseNumbers(raw);
     if (nums.length < 2) return null;
     return { title: "Violin plot", chart: <ViolinSvg nums={nums} /> };
