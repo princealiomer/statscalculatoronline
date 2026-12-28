@@ -3,20 +3,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { categories, calculators } from "@/lib/calculators/registry";
 import { CalculatorsSearch } from "@/components/CalculatorsSearch";
+import { CalculatorCatalog } from "@/components/CalculatorCatalog";
 import { TidbitsWidget } from "@/components/widgets/TidbitsWidget";
 import { SimilarCalculatorsWidget } from "@/components/widgets/SimilarCalculatorsWidget";
 import { tidbitsForPath } from "@/lib/content/tidbits";
 import { getPopularCalculators } from "@/lib/calculators/related";
 import { siteConfig } from "@/config/site";
 import { buildPageMetadata } from "@/lib/seo/meta";
-import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -26,7 +20,11 @@ export const metadata: Metadata = buildPageMetadata({
   keywords: [...siteConfig.keywords, "all statistics calculators", "statistics calculators"],
 });
 
-export default function CalculatorsIndexPage() {
+export default function CalculatorsIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
   const tips = tidbitsForPath("calculators-index", 3);
   const popular = getPopularCalculators(8);
 
@@ -64,20 +62,9 @@ export default function CalculatorsIndexPage() {
         <TidbitsWidget items={tips} />
       </div>
 
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {calculators.map((c) => (
-          <li key={`${c.category}/${c.slug}`}>
-            <Link href={`/calculators/${c.category}/${c.slug}`} className="block h-full">
-              <Card className="h-full transition hover:ring-primary/30">
-                <CardHeader>
-                  <CardTitle className="text-base">{calculatorDisplayTitle(c)}</CardTitle>
-                  <CardDescription>{c.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+        <CalculatorCatalog searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

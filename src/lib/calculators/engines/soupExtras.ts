@@ -232,7 +232,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
-      const nums = pool.slice(0, picks).sort((a, b) => a - b);
+      const nums = pool.slice(0, picks).toSorted((a, b) => a - b);
       return ok(
         [{ label: "Numbers", value: nums.join(", ") }],
         [{ title: "Lottery pick", detail: `${picks} unique from 1…${max}` }],

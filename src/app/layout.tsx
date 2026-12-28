@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { SitePageWidgets } from "@/components/widgets/SitePageWidgets";
 import { GtmNoscript, ThirdPartyTags } from "@/components/ThirdPartyTags";
+import { SpeculationRules } from "@/components/SpeculationRules";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -29,7 +30,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#e5e7eb",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e5e7eb" },
+    { media: "(prefers-color-scheme: dark)", color: "#12151c" },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -64,6 +69,11 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
   },
+  appleWebApp: {
+    capable: true,
+    title: "Stats Calc",
+    statusBarStyle: "default",
+  },
   alternates: {
     canonical: "/",
     types: {
@@ -75,6 +85,7 @@ export const metadata: Metadata = {
   },
   other: {
     "google-adsense-account": siteConfig.adsenseClient,
+    "text-scale": "scale",
   },
 };
 
@@ -118,6 +129,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={cn("h-full font-sans antialiased", dmSans.variable, sourceSerif.variable)}
     >
       <body className="flex min-h-full flex-col">
+        <link rel="expect" href="#main" {...({ blocking: "render" } as Record<string, string>)} />
+        <SpeculationRules />
         <GtmNoscript />
         <ThirdPartyTags />
         <script
@@ -131,7 +144,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to main content
         </a>
         <Header />
-        <main id="main" className="flex-1">
+        <main id="main" tabIndex={-1} className="flex-1">
           {children}
         </main>
         <div id="site-widgets">

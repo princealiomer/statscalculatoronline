@@ -6,9 +6,11 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCaption,
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -30,19 +32,20 @@ export default function ChiTablePage() {
   const alphas = [0.995, 0.99, 0.975, 0.95, 0.9, 0.1, 0.05, 0.025, 0.01];
   return (
     <TablePage title="Chi-Square Table" blurb="Critical values of the χ² distribution.">
-      <Table className="min-w-[48rem]">
+      <Table className="min-w-[48rem]" regionLabel="Chi-square critical values">
+        <TableCaption>Critical values of the chi-square distribution</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>df</TableHead>
             {alphas.map((a) => (
-              <TableHead key={a}>{a}</TableHead>
+              <TableHead key={a}>α={a}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.df}>
-              <TableCell className="font-mono">{r.df}</TableCell>
+              <TableRowHeader className="font-mono">{r.df}</TableRowHeader>
               {r.values.map((v, i) => (
                 <TableCell key={i} className="font-mono">
                   {v.toFixed(2)}

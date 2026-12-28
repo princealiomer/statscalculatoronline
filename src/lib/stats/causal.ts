@@ -174,7 +174,7 @@ export function vintageSummary(
   }
   const table = [...buckets.values()]
     .map((b) => ({ cohort: b.cohort, age: b.age, mean: b.sum / b.c, n: b.c }))
-    .sort((a, b) => a.cohort.localeCompare(b.cohort) || a.age - b.age);
+    .toSorted((a, b) => a.cohort.localeCompare(b.cohort) || a.age - b.age);
   const overallMean = n > 0 ? rate.slice(0, n).reduce((a, b) => a + b, 0) / n : 0;
   const cohorts = new Set(cohort.slice(0, n)).size;
   const ages = new Set(age.slice(0, n)).size;

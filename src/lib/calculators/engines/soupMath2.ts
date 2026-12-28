@@ -52,7 +52,7 @@ function factorsOf(n: number) {
       if (i * i !== n) out.push(n / i);
     }
   }
-  return out.sort((a, b) => a - b);
+  return out.toSorted((a, b) => a - b);
 }
 
 function primeFactors(n: number) {
@@ -398,11 +398,11 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const x = Math.trunc(num(input, "value", 3456));
       const s = String(Math.abs(x));
       const names = ["ones", "tens", "hundreds", "thousands", "ten thousands", "hundred thousands", "millions"];
-      const fields = [...s].reverse().map((digit, i) => ({
+      const fields = [...s].toReversed().map((digit, i) => ({
         label: names[i] ?? `10^${i}`,
         value: digit,
       }));
-      return ok(fields.reverse(), [{ title: "Place value", detail: String(x) }]);
+      return ok(fields.toReversed(), [{ title: "Place value", detail: String(x) }]);
     }
 
     case "expanded-form": {

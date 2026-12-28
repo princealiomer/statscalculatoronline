@@ -401,7 +401,7 @@ export function mannWhitney(
   const combined = [
     ...a.map((v) => ({ v, g: 1 })),
     ...b.map((v) => ({ v, g: 2 })),
-  ].sort((x, y) => x.v - y.v);
+  ].toSorted((x, y) => x.v - y.v);
   // average ranks for ties
   const ranks = new Array(combined.length);
   let i = 0;
@@ -456,7 +456,7 @@ export function wilcoxonSignedRank(x: number[], y?: number[]) {
   const nonzero = d
     .map((v, i) => ({ v: Math.abs(v), sign: Math.sign(v), i }))
     .filter((o) => o.v !== 0)
-    .sort((a, b) => a.v - b.v);
+    .toSorted((a, b) => a.v - b.v);
   const n = nonzero.length;
   const ranks = new Array(n);
   let i = 0;
@@ -483,14 +483,14 @@ export function wilcoxonSignedRank(x: number[], y?: number[]) {
 
 export function kruskalWallis(groups: number[][]) {
   const flat = groups.flatMap((g, gi) => g.map((v) => ({ v, g: gi })));
-  flat.sort((a, b) => a.v - b.v);
+  const rankedFlat = flat.toSorted((a, b) => a.v - b.v);
   const N = flat.length;
   const ranks = new Array(N);
   let i = 0;
   let tieCorrection = 0;
   while (i < N) {
     let j = i;
-    while (j < N && flat[j].v === flat[i].v) j++;
+    while (j < N && rankedFlat[j].v === rankedFlat[i].v) j++;
     const tieSize = j - i;
     if (tieSize > 1) tieCorrection += tieSize ** 3 - tieSize;
     const avg = (i + 1 + j) / 2;
@@ -499,7 +499,7 @@ export function kruskalWallis(groups: number[][]) {
   }
   const k = groups.length;
   const R = Array(k).fill(0);
-  flat.forEach((item, idx) => {
+  rankedFlat.forEach((item, idx) => {
     R[item.g] += ranks[idx];
   });
   const ns = groups.map((g) => g.length);
@@ -519,14 +519,14 @@ export function grubbsOutliers(data: number[], alpha = 0.05) {
   const m = mean(data);
   const s = stdev(data, true);
   const indexed = data.map((v, i) => ({ v, i, g: Math.abs(v - m) / s }));
-  indexed.sort((a, b) => b.g - a.g);
-  const G = indexed[0].g;
+  const rankedIndexed = indexed.toSorted((a, b) => b.g - a.g);
+  const G = rankedIndexed[0].g;
   const tcrit = jStat.studentt.inv(1 - alpha / (2 * n), n - 2);
   const Gcrit =
     ((n - 1) / Math.sqrt(n)) *
     Math.sqrt(tcrit ** 2 / (n - 2 + tcrit ** 2));
   return {
-    suspect: indexed[0],
+    suspect: rankedIndexed[0],
     G,
     Gcrit,
     isOutlier: G > Gcrit,
@@ -691,7 +691,7 @@ export function gamesHowellPostHoc(groups: number[][]): PairwiseResult[] {
 
 /** Average ranks for pooled sample (handles ties). */
 function averageRanks(values: number[]): number[] {
-  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const indexed = values.map((v, i) => ({ v, i })).toSorted((a, b) => a.v - b.v);
   const ranks = new Array(values.length);
   let p = 0;
   while (p < indexed.length) {

@@ -18,7 +18,7 @@ export function Formula({ latex, display = true }: { latex: string; display?: bo
     <span
       className={
         display
-          ? "formula-katex block max-w-full overflow-x-auto py-1 text-[var(--brand-ink)]"
+          ? "formula-katex formula-scroll block max-w-full overflow-x-auto py-1 text-[var(--brand-ink)]"
           : "formula-katex inline max-w-full text-[var(--brand-ink)]"
       }
       dangerouslySetInnerHTML={{ __html: html }}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
@@ -24,6 +25,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function generateStaticParams() {
   return [
@@ -66,7 +68,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function CategoryPage({
+async function CategoryPageBody({
   params,
 }: {
   params: Promise<{ category: string }>;
@@ -107,6 +109,34 @@ export default async function CategoryPage({
       description={cat.description}
       items={items}
     />
+  );
+}
+
+function CategoryPageFallback() {
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-3 py-8 sm:px-4 sm:py-10" aria-busy="true">
+      <Skeleton className="h-4 w-56" />
+      <Skeleton className="h-10 w-80 max-w-full" />
+      <Skeleton className="h-16 w-full max-w-2xl" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+      </div>
+    </div>
+  );
+}
+
+export default function CategoryPage({
+  params,
+}: {
+  params: Promise<{ category: string }>;
+}) {
+  return (
+    <Suspense fallback={<CategoryPageFallback />}>
+      <CategoryPageBody params={params} />
+    </Suspense>
   );
 }
 

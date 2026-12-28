@@ -6,9 +6,11 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCaption,
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -25,7 +27,8 @@ export default function FTablePage() {
   const df1s = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
   return (
     <TablePage title="F-Table (α = 0.05)" blurb="Upper critical values of the F distribution.">
-      <Table className="min-w-[48rem]">
+      <Table className="min-w-[48rem]" regionLabel="F critical values">
+        <TableCaption>Upper critical values of the F distribution at α = 0.05</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>df2 \ df1</TableHead>
@@ -37,7 +40,7 @@ export default function FTablePage() {
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.df2}>
-              <TableCell className="font-mono">{r.df2}</TableCell>
+              <TableRowHeader className="font-mono">{r.df2}</TableRowHeader>
               {r.values.map((v, i) => (
                 <TableCell key={i} className="font-mono">
                   {v.toFixed(2)}

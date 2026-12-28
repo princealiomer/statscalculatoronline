@@ -103,12 +103,12 @@ export default function HomePage() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-accent)]">
               {siteConfig.domain}
             </p>
-            <p className="mt-3 font-display text-4xl font-semibold tracking-tight text-[var(--brand-ink)] sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">
+            <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-[var(--brand-ink)] sm:text-5xl md:text-[3.25rem] md:leading-[1.08]">
               Stats Calculator Online
-            </p>
-            <h1 className="mt-5 max-w-xl text-xl font-medium leading-snug text-[var(--brand-ink)] md:text-2xl">
-              Free statistics calculator online for t-tests, SD, mean median mode, and more
             </h1>
+            <p className="mt-5 max-w-xl text-xl font-medium leading-snug text-[var(--brand-ink)] md:text-2xl">
+              Free statistics calculator online for t-tests, SD, mean median mode, and more
+            </p>
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--brand-ink-soft)] md:text-base">
               {siteConfig.definitionAnswer} Start from the catalog, the statistical-test flowchart, or
               popular tools such as the prime number checker, fraction calculator, and one-sample t-test.
@@ -125,13 +125,13 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/calculators/hypothesis-testing/statistical-test-flow-chart"
-                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-panel)] px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-white"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-panel)] px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-paper)]"
               >
                 Find the right test
               </Link>
               <Link
                 href="/resources/statistical-tables"
-                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-panel)] px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-white"
+                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-panel)] px-5 text-sm font-semibold text-[var(--brand-ink)] hover:bg-[var(--brand-paper)]"
               >
                 Critical value tables
               </Link>

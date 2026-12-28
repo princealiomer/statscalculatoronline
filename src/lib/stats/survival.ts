@@ -45,7 +45,7 @@ export function kaplanMeierCurve(
   events: number[],
 ): { curve: { t: number; S: number }[]; finalS: number } {
   const n = times.length;
-  const order = times.map((_, i) => i).sort((a, b) => times[a] - times[b]);
+  const order = times.map((_, i) => i).toSorted((a, b) => times[a] - times[b]);
   let atRisk = n;
   let S = 1;
   const curve: { t: number; S: number }[] = [];
@@ -77,8 +77,8 @@ export function logRankTest(rows: SurvivalRow[]): { chi2: number; df: number; p:
   const acc = new Map<string, Stat>();
   for (const g of useGroups) acc.set(g, { O: 0, E: 0, V: 0 });
 
-  const sorted = [...rows].sort((a, b) => a.t - b.t);
-  const eventTimes = [...new Set(sorted.filter((r) => r.e === 1).map((r) => r.t))].sort((a, b) => a - b);
+  const sorted = rows.toSorted((a, b) => a.t - b.t);
+  const eventTimes = [...new Set(sorted.filter((r) => r.e === 1).map((r) => r.t))].toSorted((a, b) => a - b);
 
   for (const t of eventTimes) {
     const atRisk = new Map<string, number>();
@@ -149,7 +149,7 @@ export function coxPartialLikelihood(
   maxIter = 40,
 ): { beta: number; se: number; hr: number; z: number; p: number; n: number } {
   const n = times.length;
-  const order = times.map((_, i) => i).sort((a, b) => times[b] - times[a]);
+  const order = times.map((_, i) => i).toSorted((a, b) => times[b] - times[a]);
 
   let beta = 0;
   for (let iter = 0; iter < maxIter; iter++) {

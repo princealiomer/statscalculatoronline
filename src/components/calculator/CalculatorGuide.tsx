@@ -195,7 +195,12 @@ export function CalculatorGuide({ calculator }: { calculator: CalculatorDef }) {
                     <Badge variant="secondary">{f.label}</Badge>
                   </CardHeader>
                   <CardContent>
-                    <div className="formula-scroll min-h-9 max-w-full overflow-x-auto">
+                    <div
+                      className="formula-scroll min-h-9 max-w-full overflow-x-auto"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={`${f.label} formula`}
+                    >
                       <Formula latex={f.latex} />
                     </div>
                     {f.note ? <p className="mt-2 text-xs text-muted-foreground">{f.note}</p> : null}

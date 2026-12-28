@@ -67,7 +67,7 @@ export function midrange(arr: number[]) {
 }
 
 export function percentile(arr: number[], p: number) {
-  const sorted = [...arr].sort((a, b) => a - b);
+  const sorted = arr.toSorted((a, b) => a - b);
   const n = sorted.length;
   if (n === 1) return sorted[0];
   const idx = (p / 100) * (n - 1);
@@ -188,7 +188,7 @@ export function frequencyTable(arr: number[]) {
   const freq = new Map<number, number>();
   for (const x of arr) freq.set(x, (freq.get(x) ?? 0) + 1);
   const rows = [...freq.entries()]
-    .sort((a, b) => a[0] - b[0])
+    .toSorted((a, b) => a[0] - b[0])
     .map(([value, count]) => ({
       value,
       count,

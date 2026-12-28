@@ -2,13 +2,34 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+header {
+  view-transition-name: site-header;
+}
+
+footer {
+  view-transition-name: site-footer;
+}
 
 /*
   Stats Calculator Online — brand-mapped shadcn theme
   Calm precision: cool grey canvas, white panels, teal actions.
 */
 :root {
+  color-scheme: light dark;
   --brand-grey: #e5e7eb;
   --brand-grey-deep: #d8dce3;
   --brand-ink: #1a1f2c;
@@ -21,6 +42,11 @@
   --brand-panel: #ffffff;
   --brand-border: color-mix(in oklab, #1a1f2c 10%, transparent);
   --brand-shadow: 0 10px 30px -18px color-mix(in oklab, #1a1f2c 28%, transparent);
+  --scrollbar-thumb: #5b6474;
+  --scrollbar-track: #e5e7eb;
+  --target-size: 1.5rem;
+  accent-color: var(--brand-accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 
   --background: #e5e7eb;
   --foreground: #1a1f2c;
@@ -128,9 +154,28 @@
   font-size: 1.05em;
 }
 
-.formula-scroll {
+.formula-scroll,
+.table-scroll {
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .formula-scroll::-webkit-scrollbar,
+  .table-scroll::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  .formula-scroll::-webkit-scrollbar-thumb,
+  .table-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+  }
+
+  .formula-scroll::-webkit-scrollbar-track,
+  .table-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 }
 
 @media (max-width: 640px) {
@@ -147,10 +192,85 @@ details > summary {
   touch-action: manipulation;
 }
 
+:user-invalid {
+  border-color: var(--destructive);
+}
+
+::view-transition-old(site-header),
+::view-transition-new(site-header),
+::view-transition-old(site-footer),
+::view-transition-new(site-footer) {
+  animation: none;
+}
+
 #site-widgets,
 #guide {
   content-visibility: auto;
-  contain-intrinsic-size: 1px 1200px;
+  contain-intrinsic-size: auto 75rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+body {
+  overflow-wrap: break-word;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+html {
+  scroll-padding-block-start: calc(4.5rem + env(safe-area-inset-top, 0px));
+  scroll-padding-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 2.75rem;
+  }
+}
+
+:where(nav, nav ul) {
+  flex-wrap: wrap;
+}
+
+.table-scroll {
+  overflow: auto;
+  max-block-size: min(32rem, 80vh);
+  max-inline-size: 100%;
+}
+
+.table-scroll thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--card);
+}
+
+.table-scroll tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--card);
+}
+
+[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 @media print {
@@ -167,6 +287,58 @@ details > summary {
 
   main {
     padding: 0 !important;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-grey: #12151c;
+    --brand-grey-deep: #1a1f2c;
+    --brand-ink: #f3f4f6;
+    --brand-ink-soft: #9ca3af;
+    --brand-accent: #3f8285;
+    --brand-accent-dark: #6f9c9e;
+    --brand-amber: #d4a017;
+    --brand-amber-ink: #f3d27a;
+    --brand-paper: #1a1f2c;
+    --brand-panel: #1a1f2c;
+    --brand-border: color-mix(in oklab, white 12%, transparent);
+    --brand-shadow: 0 10px 30px -18px color-mix(in oklab, black 55%, transparent);
+    --scrollbar-thumb: #9ca3af;
+    --scrollbar-track: #12151c;
+    --background: #12151c;
+    --foreground: #f3f4f6;
+    --card: #1a1f2c;
+    --card-foreground: #f3f4f6;
+    --popover: #1a1f2c;
+    --popover-foreground: #f3f4f6;
+    --primary: #3f8285;
+    --primary-foreground: #ffffff;
+    --secondary: #242a38;
+    --secondary-foreground: #f3f4f6;
+    --muted: #242a38;
+    --muted-foreground: #9ca3af;
+    --accent: #243033;
+    --accent-foreground: #e7eeee;
+    --destructive: oklch(0.65 0.2 25);
+    --border: color-mix(in oklab, white 12%, transparent);
+    --input: color-mix(in oklab, white 14%, transparent);
+    --ring: #3f8285;
+    --chart-1: #3f8285;
+    --chart-2: #b8870f;
+    --chart-3: #6f9c9e;
+    --chart-4: #9ca3af;
+    --chart-5: #e5e7eb;
+    --sidebar: #1a1f2c;
+    --sidebar-foreground: #f3f4f6;
+    --sidebar-primary: #3f8285;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #243033;
+    --sidebar-accent-foreground: #e7eeee;
+    --sidebar-border: color-mix(in oklab, white 12%, transparent);
+    --sidebar-ring: #3f8285;
+    --surface: #1a1f2c;
+    --accent-dark: #6f9c9e;
   }
 }
 
@@ -213,6 +385,31 @@ details > summary {
   }
   html {
     @apply font-sans;
+    color-scheme: light dark;
+  }
+  :where(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    [role="button"],
+    nav a
+  ) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border: CanvasText;
+    --input: CanvasText;
+    --brand-border: CanvasText;
+    --ring: Highlight;
+  }
+
+  [aria-current="page"] {
+    outline: 2px solid Highlight;
   }
 }
 

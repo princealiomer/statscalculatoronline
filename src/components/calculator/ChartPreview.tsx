@@ -337,7 +337,7 @@ function buildChart(engine: string, values: Record<string, string>): { title: st
     const nums = parseNumbers(raw);
     if (nums.length < 1) return null;
     const data = frequencyTable(nums)
-      .sort((a, b) => b.count - a.count)
+      .toSorted((a, b) => b.count - a.count)
       .slice(0, 12)
       .map((r) => ({ stage: String(r.value), count: r.count }));
     return {
@@ -607,33 +607,37 @@ export function ChartPreview({
   }
 
   return (
-    <div className="rounded-2xl border border-teal-900/10 bg-white/70 p-5 shadow-sm">
+    <div className="rounded-2xl border border-border bg-card/70 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-lg text-teal-950">{title}</h3>
-          {subtitle && <p className="text-xs text-teal-800/70">{subtitle}</p>}
+          <h3 className="font-display text-lg text-foreground">{title}</h3>
+          {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={downloadPng}
-            className="rounded-full border border-teal-900/15 bg-white px-3 py-1.5 text-xs font-semibold text-teal-950 hover:bg-teal-50"
+            className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
           >
             Download PNG
           </button>
           <button
             type="button"
             onClick={downloadSvg}
-            className="rounded-full border border-teal-900/15 bg-white px-3 py-1.5 text-xs font-semibold text-teal-950 hover:bg-teal-50"
+            className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
           >
             Download SVG
           </button>
         </div>
       </div>
-      <div className="mt-3" ref={wrapRef}>
+      <div className="mt-3" ref={wrapRef} aria-label={title}>
         {chart}
       </div>
-      {status && <p className="mt-2 text-xs font-medium text-teal-800">{status}</p>}
+      {status && (
+        <p className="mt-2 text-xs font-medium text-foreground" role="status">
+          {status}
+        </p>
+      )}
     </div>
   );
 }

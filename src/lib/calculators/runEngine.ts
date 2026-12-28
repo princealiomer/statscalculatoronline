@@ -1159,7 +1159,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const b = m.length;
         const k = m[0].length;
         const ranks = m.map((row) => {
-          const indexed = row.map((v, i) => ({ v, i })).sort((a, c) => a.v - c.v);
+          const indexed = row.map((v, i) => ({ v, i })).toSorted((a, c) => a.v - c.v);
           const r = Array(k).fill(0);
           indexed.forEach((item, idx) => {
             r[item.i] = idx + 1;

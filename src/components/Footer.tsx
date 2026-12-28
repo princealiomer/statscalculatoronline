@@ -18,7 +18,7 @@ function FooterColumn({ title, children }: { title: string; children: React.Reac
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-border bg-foreground text-background">
+    <footer className="mt-auto border-t border-border bg-foreground pb-[env(safe-area-inset-bottom,0px)] text-background">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-3 py-12 sm:px-4 sm:py-14">
         <div className="grid gap-10 lg:grid-cols-[1.2fr_2fr]">
           <div className="flex flex-col gap-4">
@@ -128,6 +128,11 @@ export function Footer() {
                 <Link href="/sitemap" className="hover:text-background">
                   Full calculator sitemap
                 </Link>
+              </li>
+              <li>
+                <a href="/llms.txt" className="hover:text-background">
+                  llms.txt
+                </a>
               </li>
             </ul>
           </FooterColumn>

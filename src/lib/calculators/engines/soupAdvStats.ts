@@ -16,7 +16,7 @@ function num(input: Input, key: string, fallback?: number) {
 }
 
 function ranks(arr: number[]) {
-  const indexed = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const indexed = arr.map((v, i) => ({ v, i })).toSorted((a, b) => a.v - b.v);
   const out = Array(arr.length).fill(0);
   let i = 0;
   while (i < indexed.length) {
@@ -390,7 +390,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "Clusters k", value: clusters.length },
           ...clusters.map((c, i) => ({
             label: `Cluster ${i + 1} (0-based rows)`,
-            value: c.sort((a, b) => a - b).join(", "),
+            value: c.toSorted((a, b) => a - b).join(", "),
           })),
         ],
         [{ title: "Hierarchical clustering", detail: "Agglomerative single-linkage" }],
@@ -594,7 +594,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       if (data.length < 10) throw new Error("Enter at least 10 observations.");
       const lsl = num(input, "lsl");
       const usl = num(input, "usl");
-      const sorted = [...data].sort((a, b) => a - b);
+      const sorted = data.toSorted((a, b) => a - b);
       const q = (p: number) => {
         const idx = (p / 100) * (sorted.length - 1);
         const lo = Math.floor(idx);

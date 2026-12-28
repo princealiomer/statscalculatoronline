@@ -96,16 +96,38 @@ export function ResultsReport({
   );
 
   async function runAction(key: string, message: string, fn: () => void | Promise<void>) {
+    if (busy) return;
     setBusy(key);
     try {
       await fn();
       setStatus(message);
       window.setTimeout(() => setStatus(null), 3600);
     } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        setStatus(null);
+        return;
+      }
       setStatus(e instanceof Error ? e.message : "Action failed");
     } finally {
       setBusy(null);
     }
+  }
+
+  async function sharePage() {
+    const payload = {
+      title: `${calculator.title} — Stats Calculator Online`,
+      text: report.citation,
+      url: window.location.href,
+    };
+    if (typeof navigator.share === "function") {
+      await navigator.share(payload);
+      setStatus("Shared");
+      window.setTimeout(() => setStatus(null), 3600);
+      return;
+    }
+    await copyText(payload.url);
+    setStatus("Page link copied");
+    window.setTimeout(() => setStatus(null), 3600);
   }
 
   function exportPdf() {
@@ -345,6 +367,24 @@ export function ResultsReport({
             Copy LaTeX
           </CopyButton>
           <CopyButton
+            busy={busy === "share"}
+            onClick={() => {
+              if (busy) return;
+              setBusy("share");
+              void sharePage()
+                .catch((e) => {
+                  if (e instanceof DOMException && e.name === "AbortError") {
+                    setStatus(null);
+                    return;
+                  }
+                  setStatus(e instanceof Error ? e.message : "Could not share");
+                })
+                .finally(() => setBusy(null));
+            }}
+          >
+            Share this page
+          </CopyButton>
+          <CopyButton
             busy={busy === "html"}
             onClick={() =>
               runAction("html", "Printable HTML downloaded", () =>
@@ -407,7 +447,13 @@ function CopyButton({
   busy?: boolean;
 }) {
   return (
-    <Button type="button" variant="outline" size="sm" onClick={onClick} disabled={busy}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={onClick}
+      aria-disabled={busy || undefined}
+    >
       {busy ? "…" : children}
     </Button>
   );

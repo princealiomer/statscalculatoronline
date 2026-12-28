@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -30,6 +31,9 @@ export function Header() {
   const [mobileGroup, setMobileGroup] = useState<string | null>(null);
   const megaId = useId();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pathname = usePathname();
+  const isCurrent = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
   function openMega() {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -61,7 +65,7 @@ export function Header() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-card">
+    <header className="sticky top-0 z-50 border-b border-border bg-card pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
         <Link
           href="/"
@@ -187,7 +191,7 @@ export function Header() {
             variant="ghost"
             size="lg"
             className="min-h-10"
-            render={<Link href="/sitemap" />}
+            render={<Link href="/sitemap" aria-current={isCurrent("/sitemap") ? "page" : undefined} />}
             nativeButton={false}
           >
             Sitemap
@@ -196,7 +200,7 @@ export function Header() {
             variant="ghost"
             size="lg"
             className="min-h-10"
-            render={<Link href="/resources" />}
+            render={<Link href="/resources" aria-current={isCurrent("/resources") ? "page" : undefined} />}
             nativeButton={false}
           >
             Resources
@@ -205,7 +209,7 @@ export function Header() {
             variant="ghost"
             size="lg"
             className="min-h-10"
-            render={<Link href="/about" />}
+            render={<Link href="/about" aria-current={isCurrent("/about") ? "page" : undefined} />}
             nativeButton={false}
           >
             About
@@ -213,7 +217,7 @@ export function Header() {
           <Button
             size="lg"
             className="min-h-10"
-            render={<Link href="/contact" />}
+            render={<Link href="/contact" aria-current={isCurrent("/contact") ? "page" : undefined} />}
             nativeButton={false}
           >
             Contact
@@ -257,7 +261,7 @@ export function Header() {
               <Button
                 size="lg"
                 className="min-h-12 w-full"
-                render={<Link href="/calculators" />}
+                render={<Link href="/calculators" aria-current={isCurrent("/calculators") ? "page" : undefined} />}
                 nativeButton={false}
                 onClick={() => setMobileOpen(false)}
               >
@@ -329,7 +333,7 @@ export function Header() {
                     variant="outline"
                     size="lg"
                     className="min-h-11 justify-start bg-card"
-                    render={<Link href={item.href} />}
+                    render={<Link href={item.href} aria-current={isCurrent(item.href) ? "page" : undefined} />}
                     nativeButton={false}
                     onClick={() => setMobileOpen(false)}
                   >

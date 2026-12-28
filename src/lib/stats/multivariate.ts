@@ -153,7 +153,7 @@ export function eigenSymmetric(Ain: number[][], maxIter = 200): { values: number
   }
 
   const values = A.map((row, i) => row[i]);
-  const order = values.map((_, i) => i).sort((a, b) => values[b] - values[a]);
+  const order = values.map((_, i) => i).toSorted((a, b) => values[b] - values[a]);
   const sortedValues = order.map((i) => values[i]);
   const vectors = Array.from({ length: n }, (_, i) => order.map((j) => V[i][j]));
   return { values: sortedValues, vectors };
@@ -548,7 +548,7 @@ function nelderMeadMax(fn: (theta: number[]) => number, start: number[], maxIter
   });
   const values = simplex.map((p) => fn(p));
   for (let iter = 0; iter < maxIter; iter++) {
-    const order = values.map((_, i) => i).sort((a, b) => values[b] - values[a]);
+    const order = values.map((_, i) => i).toSorted((a, b) => values[b] - values[a]);
     const best = order[0];
     const worst = order[n];
     const second = order[1];

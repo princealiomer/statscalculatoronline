@@ -219,7 +219,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
           out.push(Math.floor(Math.random() * (Math.floor(max) - Math.ceil(min) + 1)) + Math.ceil(min));
         }
       }
-      const sorted = (input.sort ?? "no") === "yes" ? [...out].sort((a, b) => a - b) : out;
+      const sorted = (input.sort ?? "no") === "yes" ? out.toSorted((a, b) => a - b) : out;
       return ok(
         [
           { label: "Count", value: n },
@@ -299,7 +299,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
         freq.set(ch, (freq.get(ch) ?? 0) + 1);
       }
       const top = [...freq.entries()]
-        .sort((a, b) => b[1] - a[1])
+        .toSorted((a, b) => b[1] - a[1])
         .slice(0, 15)
         .map(([c, n]) => `${JSON.stringify(c)}:${n}`)
         .join(", ");
@@ -326,7 +326,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
         freq.set(key, (freq.get(key) ?? 0) + 1);
       }
       const top = [...freq.entries()]
-        .sort((a, b) => b[1] - a[1])
+        .toSorted((a, b) => b[1] - a[1])
         .slice(0, 15)
         .map(([w, n]) => `${w}:${n}`)
         .join(", ");

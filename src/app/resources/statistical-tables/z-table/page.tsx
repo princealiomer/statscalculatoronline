@@ -6,9 +6,11 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCaption,
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -33,7 +35,8 @@ export default function ZTablePage() {
   const rows = zCriticalRows();
   return (
     <TablePage title="Z-Table" blurb="Critical values from the standard normal distribution.">
-      <Table>
+      <Table regionLabel="Z critical values">
+        <TableCaption>Critical values from the standard normal distribution</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>α</TableHead>
@@ -44,7 +47,7 @@ export default function ZTablePage() {
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.alpha}>
-              <TableCell className="font-mono">{r.alpha}</TableCell>
+              <TableRowHeader className="font-mono">{r.alpha}</TableRowHeader>
               <TableCell className="font-mono">{r.oneTail.toFixed(4)}</TableCell>
               <TableCell className="font-mono">{r.twoTail.toFixed(4)}</TableCell>
             </TableRow>

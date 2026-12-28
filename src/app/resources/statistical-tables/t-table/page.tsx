@@ -6,9 +6,11 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableCaption,
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
 } from "@/components/ui/table";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -32,7 +34,8 @@ export default function TTablePage() {
   const alphas = [0.1, 0.05, 0.025, 0.01];
   return (
     <TablePage title="t-Table" blurb="Upper-tail critical values of Student's t distribution.">
-      <Table className="min-w-[32rem]">
+      <Table className="min-w-[32rem]" regionLabel="t critical values">
+        <TableCaption>Upper-tail critical values of Student’s t distribution</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>df</TableHead>
@@ -44,7 +47,7 @@ export default function TTablePage() {
         <TableBody>
           {rows.map((r) => (
             <TableRow key={r.df}>
-              <TableCell className="font-mono">{r.df}</TableCell>
+              <TableRowHeader className="font-mono">{r.df}</TableRowHeader>
               {r.values.map((v, i) => (
                 <TableCell key={i} className="font-mono">
                   {v.toFixed(3)}

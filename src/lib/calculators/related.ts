@@ -34,7 +34,7 @@ export function getSimilarCalculators(calc: CalculatorDef, limit = 8): Calculato
     (c) => c.slug !== calc.slug && (siblings.includes(c.category) || c.category === calc.category),
   );
 
-  const ranked = [...pool].sort((a, b) => {
+  const ranked = pool.toSorted((a, b) => {
     const aSame = a.category === calc.category ? 20 : 0;
     const bSame = b.category === calc.category ? 20 : 0;
     const aScore =

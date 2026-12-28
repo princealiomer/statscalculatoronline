@@ -3,11 +3,18 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  regionLabel = "Data table",
+  ...props
+}: React.ComponentProps<"table"> & { regionLabel?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className="table-scroll relative w-full overflow-auto"
+      tabIndex={0}
+      role="region"
+      aria-label={regionLabel}
     >
       <table
         data-slot="table"
@@ -64,12 +71,34 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+function TableHead({
+  className,
+  scope = "col",
+  ...props
+}: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
+      scope={scope}
       className={cn(
         "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function TableRowHeader({
+  className,
+  ...props
+}: React.ComponentProps<"th">) {
+  return (
+    <th
+      data-slot="table-row-header"
+      scope="row"
+      className={cn(
+        "p-2 text-left align-middle font-medium whitespace-nowrap text-foreground",
         className
       )}
       {...props}
@@ -109,6 +138,7 @@ export {
   TableBody,
   TableFooter,
   TableHead,
+  TableRowHeader,
   TableRow,
   TableCell,
   TableCaption,

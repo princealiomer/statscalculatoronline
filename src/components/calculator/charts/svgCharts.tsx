@@ -3,13 +3,23 @@ export function SvgFrame({
   children,
   height = CHART_H,
   width = "100%",
+  label,
 }: {
   children: React.ReactNode;
   height?: number;
   width?: string | number;
+  label: string;
 }) {
   return (
-    <svg width={width} height={height} viewBox={`0 0 640 ${height}`} role="img" className="max-w-full">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 640 ${height}`}
+      role="img"
+      aria-label={label}
+      className="max-w-full text-[var(--brand-ink)]"
+    >
+      <title>{label}</title>
       {children}
     </svg>
   );
@@ -23,7 +33,7 @@ export function BoxPlotSvg({ nums }: { nums: number[] }) {
   const yMid = CHART_H / 2;
   const x = scaleLinear([stats.min, stats.max], [pad, pad + w]);
   return (
-    <SvgFrame>
+    <SvgFrame label={`Box plot of ${nums.length} values`}>
       <line x1={x(stats.min)} y1={yMid} x2={x(stats.q1)} y2={yMid} stroke={TEAL} strokeWidth={2} />
       <line x1={x(stats.q3)} y1={yMid} x2={x(stats.max)} y2={yMid} stroke={TEAL} strokeWidth={2} />
       <rect
@@ -36,7 +46,7 @@ export function BoxPlotSvg({ nums }: { nums: number[] }) {
         strokeWidth={2}
       />
       <line x1={x(stats.median)} y1={yMid - 40} x2={x(stats.median)} y2={yMid + 40} stroke="#134e4a" strokeWidth={3} />
-      <text x={pad} y={24} fontSize={12} fill="#134e4a">
+      <text x={pad} y={24} fontSize={12} fill="currentColor">
         Box plot (n={nums.length})
       </text>
     </SvgFrame>
@@ -55,8 +65,8 @@ function singleViolinPath(nums: number[], cx: number, halfMax: number) {
       return i === 0 ? `M ${cx - half} ${yScale(p.x)}` : `L ${cx - half} ${yScale(p.x)}`;
     })
     .join(" ");
-  const mirror = [...kde]
-    .reverse()
+  const mirror = kde
+    .toReversed()
     .map((p) => {
       const half = (p.y / maxDens) * halfMax;
       return `L ${cx + half} ${yScale(p.x)}`;
@@ -96,14 +106,14 @@ export function ViolinSvg({
     const slot = (640 - pad * 2) / groups.length;
     const halfMax = Math.min(56, slot * 0.35);
     return (
-      <SvgFrame>
+      <SvgFrame label="Violin plots by group">
         {groups.map((g, i) => {
           const cx = pad + slot * (i + 0.5);
           const body = singleViolinPath(g, cx, halfMax);
           return (
             <g key={labels?.[i] ?? i}>
               {body}
-              <text x={cx} y={CHART_H - 16} textAnchor="middle" fontSize={11} fill="#134e4a">
+              <text x={cx} y={CHART_H - 16} textAnchor="middle" fontSize={11} fill="currentColor">
                 {(labels?.[i] ?? `Group ${i + 1}`).slice(0, 14)}
               </text>
             </g>
@@ -130,8 +140,8 @@ export function ViolinSvg({
         : `L ${cx - half} ${yScale(p.y)}`;
     })
     .join(" ");
-  const mirror = [...kde]
-    .reverse()
+  const mirror = kde
+    .toReversed()
     .map((p) => {
       const half = ((p.y / maxY) * w) / 4;
       return `L ${cx + half} ${yScale(p.y)}`;
@@ -140,7 +150,7 @@ export function ViolinSvg({
   const bx = scaleLinear([stats.min, stats.max], [pad + w * 0.35, pad + w * 0.65]);
   const by = CHART_H / 2;
   return (
-    <SvgFrame>
+    <SvgFrame label={`Violin plot of ${data.length} values`}>
       <path d={`${points} ${mirror} Z`} fill="#0f766e44" stroke={TEAL} strokeWidth={1.5} />
       <rect
         x={bx(stats.q1)}
@@ -160,8 +170,8 @@ export function StemLeafSvg({ nums }: { nums: number[] }) {
   const rows = stemAndLeafRows(nums);
   if (!rows.length) return null;
   return (
-    <SvgFrame height={Math.min(320, 36 + rows.length * 22)}>
-      <text x={24} y={22} fontSize={13} fill="#134e4a" fontWeight="600">
+    <SvgFrame height={Math.min(320, 36 + rows.length * 22)} label="Stem and leaf plot">
+      <text x={24} y={22} fontSize={13} fill="currentColor" fontWeight="600">
         Stem | Leaf
       </text>
       {rows.map((r, i) => (
@@ -175,7 +185,7 @@ export function StemLeafSvg({ nums }: { nums: number[] }) {
 
 export function TreemapSvg({ nodes }: { nodes: { name: string; size: number }[] }) {
   const total = nodes.reduce((s, n) => s + n.size, 0) || 1;
-  const sorted = [...nodes].sort((a, b) => b.size - a.size);
+  const sorted = nodes.toSorted((a, b) => b.size - a.size);
   let x = 8;
   let y = 8;
   const W = 624;
@@ -194,7 +204,7 @@ export function TreemapSvg({ nodes }: { nodes: { name: string; size: number }[] 
     x += rw + 4;
   }
   return (
-    <SvgFrame>
+    <SvgFrame label="Treemap">
       {rects.map((r, i) => (
         <g key={r.name}>
           <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={`${TEAL}${i % 2 ? "66" : "99"}`} rx={4} />
@@ -220,7 +230,7 @@ export function HeatmapSvg({ matrix }: { matrix: number[][] }) {
     return `rgb(15, ${g + 80}, ${g + 70})`;
   };
   return (
-    <SvgFrame height={Math.min(320, matrix.length * cell + 32)}>
+    <SvgFrame height={Math.min(320, matrix.length * cell + 32)} label="Heatmap">
       {matrix.map((row, ri) =>
         row.map((v, ci) => (
           <g key={`${ri}-${ci}`}>
@@ -249,13 +259,13 @@ export function ForestSvg({ rows }: { rows: { label: string; effect: number; lo:
   const x = scaleLinear([lo, hi], [80, 560]);
   const rowH = Math.min(36, Math.floor((CHART_H - 40) / rows.length));
   return (
-    <SvgFrame height={Math.min(320, 48 + rows.length * rowH)}>
+    <SvgFrame height={Math.min(320, 48 + rows.length * rowH)} label="Forest plot">
       <line x1={x(0)} y1={20} x2={x(0)} y2={40 + rows.length * rowH} stroke="#134e4a44" strokeDasharray="4 4" />
       {rows.map((r, i) => {
         const cy = 44 + i * rowH;
         return (
           <g key={r.label}>
-            <text x={8} y={cy + 4} fontSize={11} fill="#134e4a">
+            <text x={8} y={cy + 4} fontSize={11} fill="currentColor">
               {r.label.slice(0, 12)}
             </text>
             <line x1={x(r.lo)} y1={cy} x2={x(r.hi)} y2={cy} stroke={TEAL} strokeWidth={2} />
@@ -274,7 +284,7 @@ export function SankeySvg({ flows }: { flows: { from: string; to: string; value:
   const maxV = Math.max(...flows.map((f) => f.value), 1);
   const hScale = (v: number) => 12 + (v / maxV) * 48;
   return (
-    <SvgFrame>
+    <SvgFrame label="Sankey diagram">
       {froms.map((name, i) => (
         <rect
           key={`f-${name}`}
@@ -325,11 +335,11 @@ export function VennSvg({ sizes }: { sizes: number[] }) {
     const ra = scale(a);
     const rb = scale(b);
     return (
-      <SvgFrame>
+      <SvgFrame label="Venn diagram of two sets">
         <circle cx={280} cy={CHART_H / 2} r={ra} fill="#0f766e44" stroke={TEAL} />
         <circle cx={360} cy={CHART_H / 2} r={rb} fill="#14b8a644" stroke="#0d9488" />
-        <text x={240} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="#134e4a">{a}</text>
-        <text x={400} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="#134e4a">{b}</text>
+        <text x={240} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="currentColor">{a}</text>
+        <text x={400} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="currentColor">{b}</text>
       </SvgFrame>
     );
   }
@@ -337,17 +347,17 @@ export function VennSvg({ sizes }: { sizes: number[] }) {
   const r2 = scale(b);
   const r3 = scale(c);
   return (
-    <SvgFrame>
+    <SvgFrame label="Venn diagram of three sets">
       <circle cx={260} cy={CHART_H / 2 - 20} r={r1} fill="#0f766e44" stroke={TEAL} />
       <circle cx={380} cy={CHART_H / 2 - 20} r={r2} fill="#14b8a644" stroke="#0d9488" />
       <circle cx={320} cy={CHART_H / 2 + 50} r={r3} fill="#5eead433" stroke="#2dd4bf" />
-      <text x={220} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="#134e4a">
+      <text x={220} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="currentColor">
         {a}
       </text>
-      <text x={420} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="#134e4a">
+      <text x={420} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="currentColor">
         {b}
       </text>
-      <text x={320} y={CHART_H / 2 + 55} textAnchor="middle" fontSize={12} fill="#134e4a">
+      <text x={320} y={CHART_H / 2 + 55} textAnchor="middle" fontSize={12} fill="currentColor">
         {c}
       </text>
     </SvgFrame>
@@ -363,7 +373,7 @@ export function WaterfallSvg({ steps }: { steps: { step: string; value: number; 
   const y = scaleLinear([lo, hi], [CHART_H - 40, 40]);
   const bw = Math.max(20, (580 - 60) / steps.length - 8);
   return (
-    <SvgFrame>
+    <SvgFrame label="Waterfall chart">
       <line x1={60} y1={y(0)} x2={580} y2={y(0)} stroke="#134e4a55" />
       {steps.map((s, i) => {
         const x0 = x(i) + 4;
@@ -380,7 +390,7 @@ export function WaterfallSvg({ steps }: { steps: { step: string; value: number; 
               fill={s.value >= 0 ? TEAL : "#e11d48"}
               rx={3}
             />
-            <text x={x0 + bw / 2} y={CHART_H - 16} textAnchor="middle" fontSize={10} fill="#134e4a">
+            <text x={x0 + bw / 2} y={CHART_H - 16} textAnchor="middle" fontSize={10} fill="currentColor">
               {s.step}
             </text>
           </g>
@@ -396,12 +406,12 @@ export function LollipopSvg({ rows }: { rows: { name: string; count: number }[] 
   const yScale = scaleLinear([0, rows.length - 1], [40, CHART_H - 40]);
   const xScale = scaleLinear([0, max], [80, 580]);
   return (
-    <SvgFrame>
+    <SvgFrame label="Lollipop chart">
       {rows.slice(0, 20).map((r, i) => {
         const cy = yScale(i);
         return (
           <g key={r.name}>
-            <text x={8} y={cy + 4} fontSize={11} fill="#134e4a">
+            <text x={8} y={cy + 4} fontSize={11} fill="currentColor">
               {r.name}
             </text>
             <line x1={80} y1={cy} x2={xScale(r.count)} y2={cy} stroke={TEAL} strokeWidth={2} />
@@ -423,9 +433,9 @@ export function SlopeSvg({ x, y }: { x: number[]; y: number[] }) {
   const x0 = 180;
   const x1 = 460;
   return (
-    <SvgFrame>
-      <text x={x0} y={28} textAnchor="middle" fontSize={12} fill="#134e4a">Before</text>
-      <text x={x1} y={28} textAnchor="middle" fontSize={12} fill="#134e4a">After</text>
+    <SvgFrame label="Slope chart comparing before and after">
+      <text x={x0} y={28} textAnchor="middle" fontSize={12} fill="currentColor">Before</text>
+      <text x={x1} y={28} textAnchor="middle" fontSize={12} fill="currentColor">After</text>
       {Array.from({ length: n }, (_, i) => (
         <line
           key={i}

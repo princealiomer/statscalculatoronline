@@ -70,7 +70,11 @@ export function CalculatorRunner({
     });
     if (window.matchMedia("(max-width: 1023px)").matches) {
       requestAnimationFrame(() => {
-        document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("results")?.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "start",
+        });
       });
     }
   }
@@ -89,7 +93,9 @@ export function CalculatorRunner({
     <div className="grid gap-5 sm:gap-8 lg:grid-cols-[1.1fr_0.9fr]">
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="font-display text-lg sm:text-xl">Calculator</CardTitle>
+          <CardTitle id={`${formId}-title`} className="font-display text-lg sm:text-xl">
+            Calculator
+          </CardTitle>
           <CardDescription>
             Accepts commas, spaces, or new lines — paste from spreadsheets works. Use Sample vs
             Population when shown so SD / variance match your design.
@@ -106,7 +112,12 @@ export function CalculatorRunner({
           </CardAction>
         </CardHeader>
         <CardContent>
-          <form onSubmit={onRun} className="flex flex-col gap-4 pt-1">
+          <form
+            onSubmit={onRun}
+            className="flex flex-col gap-4 pt-1"
+            aria-labelledby={`${formId}-title`}
+            autoComplete="off"
+          >
             {fields.length === 0 ? (
               <Empty className="border border-dashed py-8">
                 <EmptyHeader>
@@ -124,17 +135,18 @@ export function CalculatorRunner({
                       {f.type === "textarea" ? (
                         <Textarea
                           id={id}
+                          name={f.name}
                           className="min-h-28 font-mono"
                           placeholder={f.placeholder}
                           value={values[f.name] ?? ""}
                           onChange={(e) =>
                             setValues((v) => ({ ...v, [f.name]: e.target.value }))
                           }
-                          autoComplete="off"
                         />
                       ) : f.type === "select" ? (
                         <NativeSelect
                           id={id}
+                          name={f.name}
                           className="w-full"
                           value={values[f.name] ?? f.defaultValue ?? ""}
                           onChange={(e) =>
@@ -150,16 +162,20 @@ export function CalculatorRunner({
                       ) : (
                         <Input
                           id={id}
-                          type={f.type === "number" ? "number" : "text"}
+                          name={f.name}
+                          type="text"
                           inputMode={f.type === "number" ? "decimal" : "text"}
-                          step="any"
-                          className="min-h-11 sm:min-h-0"
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          enterKeyHint="done"
+                          className="min-h-12"
                           placeholder={f.placeholder}
                           value={values[f.name] ?? ""}
                           onChange={(e) =>
                             setValues((v) => ({ ...v, [f.name]: e.target.value }))
                           }
-                          autoComplete="off"
                         />
                       )}
                     </Field>
@@ -168,7 +184,13 @@ export function CalculatorRunner({
               </FieldGroup>
             )}
             <div className="sticky bottom-3 z-10 -mx-1 bg-gradient-to-t from-card via-card/90 to-transparent pt-3 sm:static sm:mx-0 sm:bg-none sm:pt-0">
-              <Button type="submit" size="lg" className="min-h-12 w-full sm:w-auto" disabled={pending}>
+              <Button
+                type="submit"
+                size="lg"
+                className="min-h-12 w-full sm:w-auto"
+                disabled={pending}
+                aria-disabled={pending}
+              >
                 {pending ? <Spinner data-icon="inline-start" /> : null}
                 {pending ? "Calculating…" : "Calculate"}
               </Button>
@@ -183,6 +205,13 @@ export function CalculatorRunner({
             <CardTitle className="font-display text-lg sm:text-xl">Results</CardTitle>
           </CardHeader>
           <CardContent>
+            <p className="sr-only" role="status">
+              {result?.error
+                ? `Could not calculate: ${result.error}`
+                : result
+                  ? `Results ready: ${result.fields.map((f) => `${f.label} ${f.value}`).join(". ")}`
+                  : ""}
+            </p>
             {!result && (
               <Empty className="py-6">
                 <EmptyHeader>
@@ -200,7 +229,7 @@ export function CalculatorRunner({
               </Alert>
             )}
             {result && !result.error && (
-              <div className="flex flex-col gap-1">
+              <dl className="flex flex-col gap-1">
                 {result.fields.map((f) => (
                   <div
                     key={f.label}
@@ -212,7 +241,7 @@ export function CalculatorRunner({
                     </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             )}
             {result?.apa && (
               <Alert className="mt-4">

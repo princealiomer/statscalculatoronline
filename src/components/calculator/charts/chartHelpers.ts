@@ -45,7 +45,7 @@ export function kdeSilverman(data: number[], nPoints = 80): { x: number; y: numb
 }
 
 export function qqNormalPoints(nums: number[]) {
-  const sorted = [...nums].sort((a, b) => a - b);
+  const sorted = nums.toSorted((a, b) => a - b);
   const n = sorted.length;
   const mu = mean(nums);
   const sigma = stdev(nums) || 1;
@@ -77,7 +77,7 @@ export function dotPlotPoints(nums: number[]) {
 }
 
 export function stemAndLeafRows(nums: number[]) {
-  const sorted = [...nums].sort((a, b) => a - b);
+  const sorted = nums.toSorted((a, b) => a - b);
   const groups = new Map<number, number[]>();
   for (const v of sorted) {
     const stem = Math.floor(v / 10);
@@ -87,12 +87,12 @@ export function stemAndLeafRows(nums: number[]) {
     groups.get(stem)!.push(leafDigit);
   }
   return [...groups.entries()]
-    .sort((a, b) => a[0] - b[0])
+    .toSorted((a, b) => a[0] - b[0])
     .map(([stem, leaves]) => ({ stem, leaves: leaves.join(" ") }));
 }
 
 export function paretoRows(nums: number[]) {
-  const freq = frequencyTable(nums).sort((a, b) => b.count - a.count);
+  const freq = frequencyTable(nums).toSorted((a, b) => b.count - a.count);
   const total = nums.length;
   let cum = 0;
   return freq.map((r) => {
@@ -188,7 +188,7 @@ export function rocCurvePoints(scores: number[], labels: number[]) {
       { fpr: 1, tpr: 1 },
     ];
   }
-  const thresholds = [...new Set(scores)].sort((a, b) => b - a);
+  const thresholds = [...new Set(scores)].toSorted((a, b) => b - a);
   const points: { fpr: number; tpr: number }[] = [{ fpr: 0, tpr: 0 }];
   for (const t of thresholds) {
     let tp = 0;
