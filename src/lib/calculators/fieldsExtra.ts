@@ -1,4 +1,48 @@
+import { when } from "@/lib/calculators/fieldHelpers";
 import type { FieldDef } from "@/lib/calculators/fields";
+
+/** Reader-friendly names for the unit codes used by the converters. */
+export const UNIT_NAMES: Record<string, string> = {
+  m: "Meters (m)",
+  km: "Kilometers (km)",
+  cm: "Centimeters (cm)",
+  mm: "Millimeters (mm)",
+  mi: "Miles (mi)",
+  yd: "Yards (yd)",
+  ft: "Feet (ft)",
+  in: "Inches (in)",
+  kg: "Kilograms (kg)",
+  g: "Grams (g)",
+  mg: "Milligrams (mg)",
+  lb: "Pounds (lb)",
+  oz: "Ounces (oz)",
+  ton: "Metric tons (t)",
+  m2: "Square meters (m²)",
+  km2: "Square kilometers (km²)",
+  cm2: "Square centimeters (cm²)",
+  ft2: "Square feet (ft²)",
+  in2: "Square inches (in²)",
+  acre: "Acres",
+  ha: "Hectares (ha)",
+  l: "Liters (L)",
+  ml: "Milliliters (mL)",
+  m3: "Cubic meters (m³)",
+  gal: "US gallons (gal)",
+  qt: "US quarts (qt)",
+  pt: "US pints (pt)",
+  cup: "US cups",
+  ft3: "Cubic feet (ft³)",
+  ms: "Meters per second (m/s)",
+  kmh: "Kilometers per hour (km/h)",
+  mph: "Miles per hour (mph)",
+  knot: "Knots (kn)",
+  fts: "Feet per second (ft/s)",
+  s: "Seconds (s)",
+  min: "Minutes (min)",
+  h: "Hours (h)",
+  d: "Days (d)",
+  wk: "Weeks (wk)",
+};
 
 /** Field definitions for finance / geometry / conversions / physics / health / time / trig. */
 export function fieldsExtra(engine: string): FieldDef[] | null {
@@ -14,6 +58,8 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
     options: { value: string; label: string }[],
     defaultValue: string,
   ): FieldDef => ({ name, label, type: "select", options, defaultValue });
+
+  const units = (codes: string[]) => codes.map((u) => ({ value: u, label: UNIT_NAMES[u] ?? u }));
 
   switch (engine) {
     case "loan-payment":
@@ -94,9 +140,9 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
           { value: "hyp", label: "Hypotenuse c" },
           { value: "leg", label: "Leg b" },
         ], "hyp"),
-        n("a", "a", "3"),
-        n("b", "b (hyp mode)", "4"),
-        n("c", "c (leg mode)", "5"),
+        n("a", "Leg a", "3"),
+        ...when("mode", ["hyp"], n("b", "Leg b", "4")),
+        ...when("mode", ["leg"], n("c", "Hypotenuse c", "5")),
       ];
     case "geo-trapezoid":
       return [n("a", "Base a", "10"), n("b", "Base b", "6"), n("h", "Height", "4")];
@@ -131,32 +177,32 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
     case "length-convert":
       return [
         n("value", "Value", "1"),
-        sel("from", "From", ["m", "km", "cm", "mm", "mi", "yd", "ft", "in"].map((u) => ({ value: u, label: u })), "m"),
+        sel("from", "From", units(["m", "km", "cm", "mm", "mi", "yd", "ft", "in"]), "m"),
       ];
     case "weight-convert":
       return [
         n("value", "Value", "1"),
-        sel("from", "From", ["kg", "g", "mg", "lb", "oz", "ton"].map((u) => ({ value: u, label: u })), "kg"),
+        sel("from", "From", units(["kg", "g", "mg", "lb", "oz", "ton"]), "kg"),
       ];
     case "area-convert":
       return [
         n("value", "Value", "1"),
-        sel("from", "From", ["m2", "km2", "cm2", "ft2", "in2", "acre", "ha"].map((u) => ({ value: u, label: u })), "m2"),
+        sel("from", "From", units(["m2", "km2", "cm2", "ft2", "in2", "acre", "ha"]), "m2"),
       ];
     case "volume-convert":
       return [
         n("value", "Value", "1"),
-        sel("from", "From", ["l", "ml", "m3", "gal", "qt", "pt", "cup", "ft3"].map((u) => ({ value: u, label: u })), "l"),
+        sel("from", "From", units(["l", "ml", "m3", "gal", "qt", "pt", "cup", "ft3"]), "l"),
       ];
     case "speed-convert":
       return [
         n("value", "Value", "60"),
-        sel("from", "From", ["ms", "kmh", "mph", "knot", "fts"].map((u) => ({ value: u, label: u })), "mph"),
+        sel("from", "From", units(["ms", "kmh", "mph", "knot", "fts"]), "mph"),
       ];
     case "time-unit-convert":
       return [
         n("value", "Value", "90"),
-        sel("from", "From", ["s", "min", "h", "d", "wk"].map((u) => ({ value: u, label: u })), "min"),
+        sel("from", "From", units(["s", "min", "h", "d", "wk"]), "min"),
       ];
     case "storage-convert":
       return [
@@ -164,7 +210,7 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
         sel(
           "from",
           "From (IEC binary)",
-          ["B", "KiB", "MiB", "GiB", "TiB", "PiB"].map((u) => ({ value: u, label: u })),
+          units(["B", "KiB", "MiB", "GiB", "TiB", "PiB"]),
           "GiB",
         ),
       ];
@@ -196,14 +242,20 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
           { value: "to-roman", label: "Number → Roman" },
           { value: "to-int", label: "Roman → Number" },
         ], "to-roman"),
-        n("value", "Number (1–3999)", "2026"),
-        { name: "roman", label: "Roman numeral", type: "text", placeholder: "MMXXVI" },
+        ...when("mode", ["to-roman"], n("value", "Number (1–3999)", "2026")),
+        ...when("mode", ["to-int"], {
+          name: "roman",
+          label: "Roman numeral",
+          type: "text",
+          placeholder: "MMXXVI",
+          defaultValue: "MMXXVI",
+        }),
       ];
 
     case "phys-force":
       return [n("mass", "Mass (kg)", "10"), n("accel", "Acceleration (m/s²)", "9.81")];
     case "phys-density":
-      return [n("mass", "Mass", "1000"), n("volume", "Volume", "1")];
+      return [n("mass", "Mass (kg)", "1000"), n("volume", "Volume (m³)", "1")];
     case "phys-work":
       return [n("force", "Force (N)", "50"), n("distance", "Distance (m)", "10")];
     case "phys-kinetic":
@@ -223,8 +275,8 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
         ], "P"),
         n("n", "Moles n", "1"),
         n("T", "Temperature K", "298"),
-        n("V", "Volume m³", "0.0244"),
-        n("P", "Pressure Pa", "101325"),
+        ...when("solve", ["P"], n("V", "Volume m³", "0.0244")),
+        ...when("solve", ["V"], n("P", "Pressure Pa", "101325")),
       ];
     case "phys-emc2":
       return [n("mass", "Mass (kg)", "0.001")];
@@ -287,13 +339,17 @@ export function fieldsExtra(engine: string): FieldDef[] | null {
           { value: "to-military", label: "12h → Military" },
           { value: "to-12h", label: "Military → 12h" },
         ], "to-military"),
-        n("h", "Hour (1–12)", "2"),
-        n("m", "Minutes", "30"),
-        sel("ampm", "AM/PM", [
-          { value: "AM", label: "AM" },
-          { value: "PM", label: "PM" },
-        ], "PM"),
-        n("military", "Military (e.g. 1430)", "1430"),
+        ...when(
+          "mode",
+          ["to-military"],
+          n("h", "Hour (1–12)", "2"),
+          n("m", "Minutes", "30"),
+          sel("ampm", "AM/PM", [
+            { value: "AM", label: "AM" },
+            { value: "PM", label: "PM" },
+          ], "PM"),
+        ),
+        ...when("mode", ["to-12h"], { name: "military", label: "Military time (e.g. 1430)", type: "text", defaultValue: "1430" }),
       ];
 
     case "trig-functions":

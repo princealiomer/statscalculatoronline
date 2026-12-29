@@ -244,16 +244,22 @@ export function efa(M: number[][], nFactors?: number) {
     };
   });
 
-  // Kaiser–Meyer–Olkin (simplified overall)
-  let rSum = 0;
-  let partialProxy = 0;
-  for (let i = 0; i < p; i++) {
-    for (let j = i + 1; j < p; j++) {
-      rSum += R[i][j] ** 2;
-      partialProxy += (R[i][j] * (1 - (h2[i] + h2[j]) / 2)) ** 2;
+  // Kaiser–Meyer–Olkin: squared correlations vs squared partial correlations (from R⁻¹).
+  let kmo = NaN;
+  try {
+    const inv = invert(R);
+    let rSum = 0;
+    let partialSum = 0;
+    for (let i = 0; i < p; i++) {
+      for (let j = i + 1; j < p; j++) {
+        rSum += R[i][j] ** 2;
+        partialSum += inv[i][j] ** 2 / (inv[i][i] * inv[j][j]);
+      }
     }
+    kmo = rSum / (rSum + partialSum);
+  } catch {
+    // Singular R: KMO is undefined.
   }
-  const kmo = rSum / (rSum + partialProxy + 1e-12);
 
   return { factors, communalities: h2, kmo, nFactors: k, correlation: R };
 }

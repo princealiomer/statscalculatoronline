@@ -76,6 +76,9 @@ declare module "jstat" {
     factorial(n: number): number;
     combination(n: number, k: number): number;
     permutation(n: number, k: number): number;
+    gammaln(x: number): number;
+    lowRegGamma(a: number, x: number): number;
+    ibeta(x: number, a: number, b: number): number;
   };
   export default jStat;
 }

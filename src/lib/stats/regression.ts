@@ -45,64 +45,9 @@ export function simpleLinearRegression(x: number[], y: number[]) {
   };
 }
 
+/** Fit y = a + b x + c x² (a is the constant term). */
 export function quadraticRegression(x: number[], y: number[]) {
-  const n = Math.min(x.length, y.length);
-  const xs = x.slice(0, n);
-  const ys = y.slice(0, n);
-  // Fit y = a + b x + c x^2 via normal equations
-  let Sx = 0,
-    Sx2 = 0,
-    Sx3 = 0,
-    Sx4 = 0,
-    Sy = 0,
-    Sxy = 0,
-    Sx2y = 0;
-  for (let i = 0; i < n; i++) {
-    const xi = xs[i];
-    const yi = ys[i];
-    const x2 = xi * xi;
-    Sx += xi;
-    Sx2 += x2;
-    Sx3 += x2 * xi;
-    Sx4 += x2 * x2;
-    Sy += yi;
-    Sxy += xi * yi;
-    Sx2y += x2 * yi;
-  }
-  // Solve 3x3
-  const A = [
-    [n, Sx, Sx2],
-    [Sx, Sx2, Sx3],
-    [Sx2, Sx3, Sx4],
-  ];
-  const B = [Sy, Sxy, Sx2y];
-  const [a, b, c] = solve3(A, B);
-  const fitted = xs.map((xi) => a + b * xi + c * xi * xi);
-  const my = mean(ys);
-  const sst = ys.reduce((s, yi) => s + (yi - my) ** 2, 0);
-  const sse = ys.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
-  const r2 = 1 - sse / sst;
-  return { a, b, c, r2, n, sse, predict: (xv: number) => a + b * xv + c * xv * xv };
-}
-
-function solve3(A: number[][], B: number[]): number[] {
-  const M = A.map((row, i) => [...row, B[i]]);
-  const n = 3;
-  for (let col = 0; col < n; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r++) {
-      if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
-    }
-    [M[col], M[pivot]] = [M[pivot], M[col]];
-    const div = M[col][col];
-    for (let j = col; j <= n; j++) M[col][j] /= div;
-    for (let r = 0; r < n; r++) {
-      if (r === col) continue;
-      const f = M[r][col];
-      for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
-    }
-  }
-  return [M[0][3], M[1][3], M[2][3]];
+  return polynomialRegression(x, y, 2);
 }
 
 export function exponentialRegression(x: number[], y: number[]) {
@@ -119,29 +64,78 @@ export function exponentialRegression(x: number[], y: number[]) {
   return { A, b, r2: 1 - sse / sst, n: x.length, predict: (xv: number) => A * Math.exp(b * xv) };
 }
 
+/**
+ * OLS with intercept. Predictors are standardized before solving so that large
+ * offsets (years, incomes) do not lose precision, then mapped back.
+ */
 export function multipleLinearRegression(X: number[][], y: number[]) {
-  // X without intercept column; we add ones
   const n = y.length;
   const p = X[0].length;
-  const A: number[][] = X.map((row) => [1, ...row]);
-  // (A'A)^{-1} A'y via normal equations (Gaussian)
-  const AtA: number[][] = Array.from({ length: p + 1 }, () => Array(p + 1).fill(0));
-  const Aty: number[] = Array(p + 1).fill(0);
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < p + 1; j++) {
-      Aty[j] += A[i][j] * y[i];
-      for (let k = 0; k < p + 1; k++) AtA[j][k] += A[i][j] * A[i][k];
+  if (p < 1) throw new Error("Add at least one predictor column.");
+  if (n < p + 2) {
+    throw new Error(`Need at least ${p + 2} rows to fit ${p} predictor${p === 1 ? "" : "s"}; found ${n}.`);
+  }
+  const centers = Array.from({ length: p }, (_, j) => mean(X.map((r) => r[j])));
+  const scales = centers.map((c, j) => Math.sqrt(X.reduce((s, r) => s + (r[j] - c) ** 2, 0)));
+  const flat = scales.findIndex((s, j) => s <= 1e-12 * Math.max(1, Math.abs(centers[j])));
+  if (flat >= 0) throw new Error(`Predictor ${flat + 1} has the same value in every row.`);
+  const Z = X.map((r) => r.map((v, j) => (v - centers[j]) / scales[j]));
+  const my = mean(y);
+  const gram = Array.from({ length: p }, (_, a) =>
+    Array.from({ length: p }, (_, b) => Z.reduce((s, r) => s + r[a] * r[b], 0)),
+  );
+  const inv = invertGram(gram);
+  const zy = Array.from({ length: p }, (_, a) => Z.reduce((s, r, i) => s + r[a] * (y[i] - my), 0));
+  const bz = inv.map((row) => row.reduce((s, v, j) => s + v * zy[j], 0));
+  const slopes = bz.map((b, j) => b / scales[j]);
+  const beta = [my - slopes.reduce((s, b, j) => s + b * centers[j], 0), ...slopes];
+
+  const sst = y.reduce((s, yi) => s + (yi - my) ** 2, 0);
+  const sse = y.reduce(
+    (s, yi, i) => s + (yi - my - Z[i].reduce((a, v, j) => a + v * bz[j], 0)) ** 2,
+    0,
+  );
+  const df = n - p - 1;
+  const mse = sse / df;
+  // Var(b_j) = MSE · inv_jj / scale_j²; the intercept adds the centering term.
+  const m = centers.map((c, j) => c / scales[j]);
+  const interceptVar =
+    1 / n + m.reduce((s, a, i) => s + a * inv[i].reduce((t, v, j) => t + v * m[j], 0), 0);
+  const se = [
+    Math.sqrt(mse * interceptVar),
+    ...inv.map((row, j) => Math.sqrt(mse * row[j]) / scales[j]),
+  ];
+  const t = beta.map((b, i) => b / se[i]);
+  const pValues = t.map((ti) => 2 * (1 - jStat.studentt.cdf(Math.abs(ti), df)));
+  const r2 = 1 - sse / sst;
+  const adjR2 = 1 - (1 - r2) * ((n - 1) / df);
+  const F = (sst - sse) / p / mse;
+  const pF = 1 - jStat.centralF.cdf(F, p, df);
+  return { beta, se, t, pValues, r2, adjR2, F, pF, df, n, p, sse };
+}
+
+/** Invert a correlation-scaled Gram matrix; near-zero pivots mean collinear predictors. */
+function invertGram(G: number[][]): number[][] {
+  const n = G.length;
+  const M = G.map((row, i) => [...row, ...row.map((_, j) => (i === j ? 1 : 0))]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+    if (Math.abs(M[pivot][col]) < 1e-10) throw new Error(COLLINEAR);
+    [M[col], M[pivot]] = [M[pivot], M[col]];
+    const div = M[col][col];
+    for (let j = 0; j < 2 * n; j++) M[col][j] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      for (let j = 0; j < 2 * n; j++) M[r][j] -= f * M[col][j];
     }
   }
-  const beta = solveN(AtA, Aty);
-  const fitted = A.map((row) => row.reduce((s, v, j) => s + v * beta[j], 0));
-  const my = mean(y);
-  const sst = y.reduce((s, yi) => s + (yi - my) ** 2, 0);
-  const sse = y.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
-  const r2 = 1 - sse / sst;
-  const adjR2 = 1 - (1 - r2) * ((n - 1) / (n - p - 1));
-  return { beta, r2, adjR2, n, p, sse };
+  return M.map((row) => row.slice(n));
 }
+
+export const COLLINEAR =
+  "The predictors are perfectly collinear (one is an exact combination of the others), so their effects cannot be separated. Remove or change a column.";
 
 export function polynomialRegression(x: number[], y: number[], degree: number) {
   const n = Math.min(x.length, y.length);
@@ -149,27 +143,37 @@ export function polynomialRegression(x: number[], y: number[], degree: number) {
   const ys = y.slice(0, n);
   const p = degree + 1;
   if (n < p) throw new Error(`Need at least ${p} observations for degree ${degree}.`);
-  const AtA: number[][] = Array.from({ length: p }, () => Array(p).fill(0));
-  const Aty: number[] = Array(p).fill(0);
-  for (let i = 0; i < n; i++) {
-    const xi = xs[i];
-    const yi = ys[i];
-    const powers: number[] = [];
-    let pw = 1;
-    for (let d = 0; d < p; d++) {
-      powers.push(pw);
-      pw *= xi;
-    }
-    for (let j = 0; j < p; j++) {
-      Aty[j] += powers[j] * yi;
-      for (let k = 0; k < p; k++) AtA[j][k] += powers[j] * powers[k];
-    }
+  if (new Set(xs).size < p) throw new Error(`Need at least ${p} different x values for degree ${degree}.`);
+  // Solve in u = (x − x̄)/s, then expand back to powers of x.
+  const mx = mean(xs);
+  const sx = stdev(xs, false);
+  const us = xs.map((v) => (v - mx) / sx);
+  const AtA = Array.from({ length: p }, (_, j) =>
+    Array.from({ length: p }, (_, k) => us.reduce((s, u) => s + u ** (j + k), 0)),
+  );
+  const Aty = Array.from({ length: p }, (_, j) => us.reduce((s, u, i) => s + u ** j * ys[i], 0));
+  const cu = solveN(AtA, Aty);
+  const coeffs: number[] = Array(p).fill(0);
+  let power = [1]; // coefficients of u^d in powers of x
+  for (let d = 0; d < p; d++) {
+    power.forEach((c, i) => (coeffs[i] += cu[d] * c));
+    const next = Array(power.length + 1).fill(0);
+    power.forEach((c, i) => {
+      next[i] -= (c * mx) / sx;
+      next[i + 1] += c / sx;
+    });
+    power = next;
   }
-  const coeffs = solveN(AtA, Aty);
-  const fitted = xs.map((xi) => coeffs.reduce((s, c, d) => s + c * xi ** d, 0));
+  // Rounding residue (e.g. −5e−16) would otherwise be shown as a coefficient.
+  const yMax = Math.max(...ys.map(Math.abs));
+  const xMax = Math.max(...xs.map(Math.abs));
+  coeffs.forEach((c, i) => {
+    if (Math.abs(c) * xMax ** i < 1e-11 * yMax) coeffs[i] = 0;
+  });
+  const predictU = (u: number) => cu.reduce((s, c, d) => s + c * u ** d, 0);
   const my = mean(ys);
   const sst = ys.reduce((s, yi) => s + (yi - my) ** 2, 0);
-  const sse = ys.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
+  const sse = ys.reduce((s, yi, i) => s + (yi - predictU(us[i])) ** 2, 0);
   const r2 = 1 - sse / sst;
   return {
     degree,
@@ -180,7 +184,7 @@ export function polynomialRegression(x: number[], y: number[], degree: number) {
     r2,
     n,
     sse,
-    predict: (xv: number) => coeffs.reduce((s, c, d) => s + c * xv ** d, 0),
+    predict: (xv: number) => predictU((xv - mx) / sx),
   };
 }
 
@@ -193,7 +197,8 @@ function solveN(A: number[][], B: number[]): number[] {
       if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
     }
     [M[col], M[pivot]] = [M[pivot], M[col]];
-    const div = M[col][col] || 1e-12;
+    const div = M[col][col];
+    if (Math.abs(div) < 1e-12 * Math.max(Math.abs(A[col][col]), 1e-300)) throw new Error(COLLINEAR);
     for (let j = col; j <= n; j++) M[col][j] /= div;
     for (let r = 0; r < n; r++) {
       if (r === col) continue;
@@ -204,31 +209,53 @@ function solveN(A: number[][], B: number[]): number[] {
   return M.map((row) => row[n]);
 }
 
-export function logisticRegression(X: number[][], y: number[], iters = 50) {
-  // Simple Newton-Raphson for binary logistic with intercept
-  const n = y.length;
-  const p = X[0].length;
-  let beta = Array(p + 1).fill(0);
-  for (let iter = 0; iter < iters; iter++) {
-    const grad = Array(p + 1).fill(0);
-    const hess: number[][] = Array.from({ length: p + 1 }, () => Array(p + 1).fill(0));
-    for (let i = 0; i < n; i++) {
-      const xi = [1, ...X[i]];
-      const eta = xi.reduce((s, v, j) => s + v * beta[j], 0);
-      const pi = 1 / (1 + Math.exp(-eta));
-      const w = pi * (1 - pi);
-      for (let j = 0; j < p + 1; j++) {
-        grad[j] += (y[i] - pi) * xi[j];
-        for (let k = 0; k < p + 1; k++) hess[j][k] -= w * xi[j] * xi[k];
-      }
-    }
-    // solve hess * d = -grad  => d = solve(-hess, grad) wait we want hess d = -grad
-    // our hess is negative definite approx; solve (-hess) d = grad
-    const negH = hess.map((row) => row.map((v) => -v));
-    const d = solveN(negH, grad);
-    beta = beta.map((b, j) => b + d[j]);
+export function logisticRegression(X: number[][], y: number[], iters = 100) {
+  // Newton–Raphson for binary logistic regression with intercept
+  if (!y.every((v) => v === 0 || v === 1)) {
+    throw new Error("The first column (y) must contain only 0 and 1 for logistic regression.");
   }
-  return { beta };
+  if (new Set(y).size < 2) throw new Error("The first column (y) needs both 0 and 1 outcomes.");
+  const SEPARATED =
+    "A predictor separates the 0s from the 1s perfectly, so the coefficients grow without limit. Add overlapping observations or remove that predictor.";
+  const n = y.length;
+  const q = X[0].length + 1;
+  const rows = X.map((r) => [1, ...r]);
+  const probs = (b: number[]) =>
+    rows.map((xi) => 1 / (1 + Math.exp(-xi.reduce((s, v, j) => s + v * b[j], 0))));
+  const information = (ps: number[]) =>
+    Array.from({ length: q }, (_, j) =>
+      Array.from({ length: q }, (_, k) =>
+        rows.reduce((s, xi, i) => s + ps[i] * (1 - ps[i]) * xi[j] * xi[k], 0),
+      ),
+    );
+  let beta: number[] = Array(q).fill(0);
+  let converged = false;
+  for (let iter = 0; iter < iters && !converged; iter++) {
+    const ps = probs(beta);
+    if (iter > 0 && ps.every((pi, i) => Math.abs(pi - y[i]) < 1e-4)) throw new Error(SEPARATED);
+    const grad = Array.from({ length: q }, (_, j) =>
+      rows.reduce((s, xi, i) => s + (y[i] - ps[i]) * xi[j], 0),
+    );
+    let step: number[];
+    try {
+      step = solveN(information(ps), grad);
+    } catch (e) {
+      throw iter < 3 ? e : new Error(SEPARATED);
+    }
+    beta = beta.map((b, j) => b + step[j]);
+    converged = step.every((d, j) => Math.abs(d) < 1e-9 * (1 + Math.abs(beta[j])));
+  }
+  if (!converged || !beta.every(Number.isFinite)) throw new Error(SEPARATED);
+  const ps = probs(beta);
+  const info = information(ps);
+  const se = beta.map((_, j) => {
+    const e = beta.map((_, k) => (k === j ? 1 : 0));
+    return Math.sqrt(solveN(info, e)[j]);
+  });
+  const z = beta.map((b, j) => b / se[j]);
+  const pValues = z.map((v) => 2 * (1 - jStat.normal.cdf(Math.abs(v), 0, 1)));
+  const logLik = y.reduce<number>((s, yi, i) => s + Math.log(yi ? ps[i] : 1 - ps[i]), 0);
+  return { beta, se, z, pValues, logLik, n };
 }
 
 export { stdev };

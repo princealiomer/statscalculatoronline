@@ -20,11 +20,7 @@ export const metadata: Metadata = buildPageMetadata({
   keywords: [...siteConfig.keywords, "all statistics calculators", "statistics calculators"],
 });
 
-export default function CalculatorsIndexPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string | string[] }>;
-}) {
+export default function CalculatorsIndexPage() {
   const tips = tidbitsForPath("calculators-index", 3);
   const popular = getPopularCalculators(8);
 
@@ -53,6 +49,8 @@ export default function CalculatorsIndexPage({
         ))}
       </div>
 
+      <CalculatorCatalog />
+
       <div className="flex flex-col gap-8">
         <SimilarCalculatorsWidget
           items={popular}
@@ -62,9 +60,6 @@ export default function CalculatorsIndexPage({
         <TidbitsWidget items={tips} />
       </div>
 
-      <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-        <CalculatorCatalog searchParams={searchParams} />
-      </Suspense>
     </div>
   );
 }

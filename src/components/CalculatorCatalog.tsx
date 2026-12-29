@@ -1,51 +1,40 @@
 import Link from "next/link";
-import { calculators } from "@/lib/calculators/registry";
-import { searchCalculators } from "@/lib/calculators/search";
+import { categories, getByCategory } from "@/lib/calculators/registry";
 import { calculatorDisplayTitle } from "@/lib/calculators/displayTitle";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
-export async function CalculatorCatalog({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string | string[] }>;
-}) {
-  const params = await searchParams;
-  const raw = params.q;
-  const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
-  const list = q ? searchCalculators(q) : calculators;
-
+/**
+ * Static catalog grouped by category. Plain links keep this page light: it lists
+ * every tool, so per-item card markup would add over a megabyte of HTML.
+ * Search by ?q= is handled in the browser by CalculatorsSearch.
+ */
+export function CalculatorCatalog() {
   return (
-    <section aria-labelledby="catalog-heading">
-      <h2 id="catalog-heading" className="sr-only">
-        {q ? `Calculators matching ${q}` : "All calculators"}
-      </h2>
-      {q ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {list.length} {list.length === 1 ? "calculator" : "calculators"} matching “{q}”
-        </p>
-      ) : null}
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-        {list.map((c) => (
-          <li
-            key={`${c.category}/${c.slug}`}
-            className="[content-visibility:auto] [contain-intrinsic-size:auto_8rem]"
-          >
-            <Link href={`/calculators/${c.category}/${c.slug}`} className="block h-full">
-              <Card className="h-full transition hover:ring-primary/30">
-                <CardHeader>
-                  <CardTitle className="text-base">{calculatorDisplayTitle(c)}</CardTitle>
-                  <CardDescription>{c.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="flex flex-col gap-8">
+      {categories.map((cat) => {
+        const items = getByCategory(cat.id);
+        if (items.length === 0) return null;
+        return (
+          <section key={cat.id} aria-labelledby={`cat-${cat.id}`}>
+            <h2 id={`cat-${cat.id}`} className="font-display text-xl text-foreground">
+              <Link href={`/calculators/${cat.id}`} className="hover:underline">
+                {cat.name}
+              </Link>
+            </h2>
+            <ul className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((c) => (
+                <li key={c.slug}>
+                  <Link
+                    href={`/calculators/${c.category}/${c.slug}`}
+                    className="block py-2 text-sm text-primary hover:underline"
+                  >
+                    {calculatorDisplayTitle(c)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }

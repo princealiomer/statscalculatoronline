@@ -1,3 +1,4 @@
+import { when } from "./fieldHelpers";
 import { fieldsExtra } from "./fieldsExtra";
 import { fieldsExtra2 } from "./fieldsExtra2";
 import { fieldsAdv } from "./fieldsAdv";
@@ -9,6 +10,20 @@ export type FieldDef = {
   placeholder?: string;
   options?: { value: string; label: string }[];
   defaultValue?: string;
+  /** Only shown while the named select field has one of these values. */
+  showIf?: { field: string; in: string[] };
+};
+
+/** Charts whose columns have a fixed meaning: field label and example rows. */
+const CHART_FORMATS: Record<string, [label: string, example: string]> = {
+  "chart-venn": ["Size of A, size of B, size of the overlap", "40, 35, 12"],
+  "chart-forest": ["Rows: estimate, lower limit, upper limit", "0.42, 0.21, 0.63\n0.15, -0.05, 0.35"],
+  "chart-roc": ["Rows: score, true label (0 or 1)", "0.1, 0\n0.4, 0\n0.35, 1\n0.8, 1"],
+  "chart-sankey": ["Rows: source number, target number, amount", "0, 1, 40\n0, 2, 25"],
+  "chart-bubble": ["Rows: x, y, bubble size", "1, 2, 3\n2, 3, 4\n3, 5, 5"],
+  "chart-heatmap": ["Grid of numbers, one row per line", "10, 5\n3, 12"],
+  "chart-radar": ["Rows: one series per line, same number of axes", "4, 3, 5, 2\n3, 4, 2, 5"],
+  "chart-violin": ["Groups, one per line (name: values)", "Group A: 10, 11, 12\nGroup B: 18, 19, 20"],
 };
 
 const dataField: FieldDef = {
@@ -107,10 +122,6 @@ export function fieldsForEngine(engine: string): FieldDef[] {
       "harmean",
       "freq-table",
       "likert",
-      "normality",
-      "outliers",
-      "ci-mean",
-      "ci-sd",
       "chart-bar",
       "chart-pie",
       "chart-hist",
@@ -131,6 +142,9 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   ) {
     return [dataField];
   }
+
+  if (engine === "ci-mean" || engine === "ci-sd") return [dataField, levelField];
+  if (engine === "normality" || engine === "outliers") return [dataField, alphaField];
 
   if (engine === "percent-error") {
     return [
@@ -161,12 +175,15 @@ export function fieldsForEngine(engine: string): FieldDef[] {
     return [dataField, { name: "percentile", label: "Percentile (0-100)", type: "number", defaultValue: "50" }];
   }
   if (
-    ["correlation", "covariance", "ci-corr", "slr", "quad-reg", "exp-reg", "chart-scatter", "chart-ba", "chart-slope", "chart-bubble"].includes(
+    ["correlation", "covariance", "slr", "quad-reg", "exp-reg", "chart-scatter", "chart-ba", "chart-slope", "chart-bubble"].includes(
       engine,
     )
   ) {
     return [pairedField];
   }
+  const chartFormat = CHART_FORMATS[engine];
+  if (chartFormat) return [{ ...dataField, label: chartFormat[0], placeholder: chartFormat[1] }];
+  if (engine === "ci-corr") return [pairedField, levelField];
   if (engine === "poly-reg") {
     return [
       {
@@ -223,9 +240,13 @@ export function fieldsForEngine(engine: string): FieldDef[] {
             ? "y, x1, x2, … per row\n0, 1, 0\n2.5, 1, 1\n0, 0, 1"
             : engine === "efa" || engine === "cfa" || engine === "pca"
               ? "Variables in columns, one observation per row\n1.2, 3.1, 2.0\n2.4, 2.8, 3.1\n3.0, 4.2, 2.5"
-              : "Rows of numbers (comma or space separated)";
+              : engine === "chi-gof"
+                ? "One count per category, e.g. 10, 20, 30"
+                : "Rows of numbers (comma or space separated)";
     const label =
-      engine === "lda"
+      engine === "chi-gof"
+        ? "Observed counts"
+        : engine === "lda"
         ? "Data (last column = group)"
         : engine === "tobit" || engine === "mlr" || engine === "log-reg"
           ? "Rows: y, predictors"
@@ -238,6 +259,7 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         placeholder,
       },
       ...extra,
+      ...(["chi-ind", "chi-gof", "mcnemar", "friedman"].includes(engine) ? [alphaField] : []),
     ];
   }
   if (engine === "one-sample-t") {
@@ -283,8 +305,13 @@ export function fieldsForEngine(engine: string): FieldDef[] {
             },
           ]
         : []),
-      alphaField,
-      altField,
+      ...(engine === "ci-diff-means"
+        ? [levelField]
+        : ["two-sample-t", "mann-whitney"].includes(engine)
+          ? [alphaField, altField]
+          : engine === "permutation"
+            ? []
+            : [alphaField]),
     ];
   }
   if (engine === "two-sample-z") {
@@ -315,9 +342,7 @@ export function fieldsForEngine(engine: string): FieldDef[] {
       { name: "n1", label: "n₁", type: "number" },
       { name: "x2", label: "Successes group 2", type: "number" },
       { name: "n2", label: "n₂", type: "number" },
-      alphaField,
-      altField,
-      ...(engine === "ci-diff-props" ? [levelField] : []),
+      ...(engine === "ci-diff-props" ? [levelField] : [alphaField, altField]),
     ];
   }
   if (engine === "ci-prop") {
@@ -356,10 +381,14 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         ],
         defaultValue: "z",
       },
-      { name: "df", label: "df", type: "number" },
-      { name: "df1", label: "df1 (F)", type: "number" },
-      { name: "df2", label: "df2 (F)", type: "number" },
-      altField,
+      ...when("distribution", ["t", "chi"], { name: "df", label: "Degrees of freedom", type: "number", defaultValue: "10" }),
+      ...when(
+        "distribution",
+        ["f"],
+        { name: "df1", label: "Numerator df₁", type: "number", defaultValue: "3" },
+        { name: "df2", label: "Denominator df₂", type: "number", defaultValue: "20" },
+      ),
+      ...when("distribution", ["z", "t"], altField),
     ];
   }
   if (engine === "critical") {
@@ -378,17 +407,34 @@ export function fieldsForEngine(engine: string): FieldDef[] {
       },
       alphaField,
       altField,
-      { name: "df", label: "df", type: "number" },
-      { name: "df1", label: "df1", type: "number" },
-      { name: "df2", label: "df2", type: "number" },
+      ...when("distribution", ["t", "chi"], { name: "df", label: "Degrees of freedom", type: "number", defaultValue: "10" }),
+      ...when(
+        "distribution",
+        ["f"],
+        { name: "df1", label: "Numerator df₁", type: "number", defaultValue: "3" },
+        { name: "df2", label: "Denominator df₂", type: "number", defaultValue: "20" },
+      ),
     ];
   }
   if (engine === "effect-size") {
     return [
-      { name: "dataA", label: "Group A (or one sample in Data)", type: "textarea" },
-      { name: "dataB", label: "Group B", type: "textarea" },
-      dataField,
-      { name: "mu0", label: "μ₀ (one-sample)", type: "number", defaultValue: "0" },
+      {
+        name: "design",
+        label: "Design",
+        type: "select",
+        options: [
+          { value: "two", label: "Two groups" },
+          { value: "one", label: "One sample vs a fixed mean" },
+        ],
+        defaultValue: "two",
+      },
+      ...when(
+        "design",
+        ["two"],
+        { name: "dataA", label: "Group A", type: "textarea", placeholder: "10, 12, 14, 15" },
+        { name: "dataB", label: "Group B", type: "textarea", placeholder: "8, 9, 11, 12" },
+      ),
+      ...when("design", ["one"], dataField, { name: "mu0", label: "Comparison mean μ₀", type: "number", defaultValue: "0" }),
     ];
   }
   if (["sample-size", "survey-n"].includes(engine)) {
@@ -398,17 +444,25 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         label: "Type",
         type: "select",
         options: [
-          { value: "mean", label: "Mean" },
-          { value: "proportion", label: "Proportion" },
+          { value: "mean", label: engine === "survey-n" ? "Mean" : "Compare two means (power)" },
+          { value: "proportion", label: engine === "survey-n" ? "Proportion" : "Estimate a proportion" },
         ],
         defaultValue: engine === "survey-n" ? "proportion" : "mean",
       },
-      { name: "sd", label: "SD", type: "number", defaultValue: "1" },
-      { name: "delta", label: "Detectable difference", type: "number", defaultValue: "0.5" },
-      { name: "p", label: "Proportion p", type: "number", defaultValue: "0.5" },
-      { name: "moe", label: "Margin of error", type: "number", defaultValue: "0.05" },
-      { name: "power", label: "Power", type: "number", defaultValue: "0.8" },
-      alphaField,
+      ...when("kind", ["mean"], { name: "sd", label: "Standard deviation", type: "number", defaultValue: "1" }),
+      ...when("kind", ["proportion"], { name: "p", label: "Expected proportion p", type: "number", defaultValue: "0.5" }),
+      ...(engine === "survey-n"
+        ? [{ name: "moe", label: "Margin of error", type: "number", defaultValue: "0.05" } as FieldDef]
+        : [
+            ...when(
+              "kind",
+              ["mean"],
+              { name: "delta", label: "Detectable difference", type: "number", defaultValue: "0.5" },
+              { name: "power", label: "Power", type: "number", defaultValue: "0.8" },
+            ),
+            ...when("kind", ["proportion"], { name: "moe", label: "Margin of error", type: "number", defaultValue: "0.05" }),
+          ]),
+      engine === "survey-n" ? { ...alphaField, label: "α (0.05 = 95% confidence)" } : alphaField,
     ];
   }
   if (engine === "moe") {
@@ -423,9 +477,9 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         ],
         defaultValue: "proportion",
       },
-      { name: "n", label: "n", type: "number" },
-      { name: "sd", label: "SD", type: "number", defaultValue: "1" },
-      { name: "p", label: "p", type: "number", defaultValue: "0.5" },
+      { name: "n", label: "Sample size n", type: "number" },
+      ...when("kind", ["mean"], { name: "sd", label: "Standard deviation", type: "number", defaultValue: "1" }),
+      ...when("kind", ["proportion"], { name: "p", label: "Proportion p", type: "number", defaultValue: "0.5" }),
       levelField,
     ];
   }
@@ -438,7 +492,7 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   }
   if (engine === "chart-bell" || engine === "dist-normal" || engine === "dist-invnorm") {
     return [
-      { name: "x", label: "x", type: "number", defaultValue: "0" },
+      ...(engine === "dist-normal" ? [{ name: "x", label: "x", type: "number", defaultValue: "1.96" } as FieldDef] : []),
       { name: "mean", label: "Mean", type: "number", defaultValue: "0" },
       { name: "sd", label: "SD", type: "number", defaultValue: "1" },
       ...(engine === "dist-invnorm" ? [{ name: "p", label: "Probability p", type: "number", defaultValue: "0.975" } as FieldDef] : []),
@@ -455,9 +509,9 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   }
   if (engine === "dist-binom") {
     return [
-      { name: "k", label: "k", type: "number" },
-      { name: "n", label: "n", type: "number" },
-      { name: "p", label: "p", type: "number", defaultValue: "0.5" },
+      { name: "k", label: "Successes k", type: "number" },
+      { name: "n", label: "Trials n", type: "number" },
+      { name: "p", label: "Success probability p", type: "number", defaultValue: "0.5" },
     ];
   }
   if (engine === "dist-pois") {
@@ -474,17 +528,17 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   }
   if (engine === "dist-nbinom") {
     return [
-      { name: "k", label: "k", type: "number" },
+      { name: "k", label: "k (trial of the r-th success)", type: "number" },
       { name: "r", label: "r successes", type: "number", defaultValue: "2" },
       { name: "p", label: "p", type: "number", defaultValue: "0.5" },
     ];
   }
   if (engine === "dist-hyper") {
     return [
-      { name: "k", label: "k", type: "number" },
-      { name: "N", label: "N", type: "number" },
-      { name: "K", label: "K", type: "number" },
-      { name: "n", label: "n", type: "number" },
+      { name: "k", label: "Successes drawn k", type: "number" },
+      { name: "N", label: "Population size N", type: "number" },
+      { name: "K", label: "Successes in population K", type: "number" },
+      { name: "n", label: "Draws n", type: "number" },
     ];
   }
   if (engine === "dist-exp") {
@@ -538,7 +592,7 @@ export function fieldsForEngine(engine: string): FieldDef[] {
   if (engine === "expected-value") {
     return [
       { name: "values", label: "Values", type: "textarea", placeholder: "1,2,3,4" },
-      { name: "probs", label: "Probabilities", type: "textarea", placeholder: "0.1,0.2,0.3,0.4" },
+      { name: "probs", label: "Probabilities (optional)", type: "textarea", placeholder: "0.1,0.2,0.3,0.4" },
     ];
   }
   if (engine === "rng") {
@@ -554,10 +608,18 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         ],
         defaultValue: "uniform",
       },
-      { name: "a", label: "Min a", type: "number", defaultValue: "0" },
-      { name: "b", label: "Max b", type: "number", defaultValue: "1" },
-      { name: "mean", label: "Mean", type: "number", defaultValue: "0" },
-      { name: "sd", label: "SD", type: "number", defaultValue: "1" },
+      ...when(
+        "distribution",
+        ["uniform"],
+        { name: "a", label: "Minimum", type: "number", defaultValue: "0" },
+        { name: "b", label: "Maximum", type: "number", defaultValue: "1" },
+      ),
+      ...when(
+        "distribution",
+        ["normal"],
+        { name: "mean", label: "Mean", type: "number", defaultValue: "0" },
+        { name: "sd", label: "SD", type: "number", defaultValue: "1" },
+      ),
     ];
   }
   if (["km", "logrank", "cox"].includes(engine)) {
@@ -668,23 +730,16 @@ export function fieldsForEngine(engine: string): FieldDef[] {
     ];
   }
   if (["rng-range", "rng-1-10", "rng-1-100"].includes(engine)) {
-    const fixed =
-      engine === "rng-1-10"
+    // The 1–10 and 1–100 tools have a fixed range; only the general tool asks for one.
+    const range: FieldDef[] =
+      engine === "rng-range"
         ? [
-            { name: "min", label: "Minimum", type: "number" as const, defaultValue: "1" },
-            { name: "max", label: "Maximum", type: "number" as const, defaultValue: "10" },
+            { name: "min", label: "Minimum", type: "number", defaultValue: "1" },
+            { name: "max", label: "Maximum", type: "number", defaultValue: "100" },
           ]
-        : engine === "rng-1-100"
-          ? [
-              { name: "min", label: "Minimum", type: "number" as const, defaultValue: "1" },
-              { name: "max", label: "Maximum", type: "number" as const, defaultValue: "100" },
-            ]
-          : [
-              { name: "min", label: "Minimum", type: "number" as const, defaultValue: "1" },
-              { name: "max", label: "Maximum", type: "number" as const, defaultValue: "100" },
-            ];
+        : [];
     return [
-      ...fixed,
+      ...range,
       { name: "n", label: "How many numbers", type: "number", defaultValue: "1" },
       {
         name: "unique",
@@ -787,10 +842,18 @@ export function fieldsForEngine(engine: string): FieldDef[] {
         ],
         defaultValue: "of",
       },
-      { name: "percent", label: "Percent p", type: "number", defaultValue: "20" },
-      { name: "of", label: "Base value x", type: "number", defaultValue: "50" },
-      { name: "part", label: "Part (for is-mode)", type: "number", defaultValue: "10" },
-      { name: "whole", label: "Whole (for is-mode)", type: "number", defaultValue: "50" },
+      ...when(
+        "mode",
+        ["of"],
+        { name: "percent", label: "Percent p", type: "number", defaultValue: "20" },
+        { name: "of", label: "Base value x", type: "number", defaultValue: "50" },
+      ),
+      ...when(
+        "mode",
+        ["is"],
+        { name: "part", label: "Part x", type: "number", defaultValue: "10" },
+        { name: "whole", label: "Whole y", type: "number", defaultValue: "50" },
+      ),
     ];
   }
   if (engine === "percent-change") {

@@ -1,5 +1,6 @@
 import jStat from "jstat";
 import { mean, stdev, correlation } from "./descriptive";
+import { checkProportion } from "./hypothesis";
 
 export function meanCI(data: number[], level = 0.95) {
   const n = data.length;
@@ -13,12 +14,18 @@ export function meanCI(data: number[], level = 0.95) {
 }
 
 export function proportionCI(successes: number, n: number, level = 0.95) {
+  checkProportion(successes, n);
   const p = successes / n;
   const alpha = 1 - level;
   const z = jStat.normal.inv(1 - alpha / 2, 0, 1);
   const se = Math.sqrt((p * (1 - p)) / n);
   const moe = z * se;
-  return { p, se, moe, low: p - moe, high: p + moe, level, n };
+  // Wilson score interval: stays inside 0–1 and is accurate for small n or extreme p.
+  const denom = 1 + (z * z) / n;
+  const center = (p + (z * z) / (2 * n)) / denom;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / denom;
+  const wilson = [Math.max(0, center - half), Math.min(1, center + half)] as const;
+  return { p, se, moe, low: p - moe, high: p + moe, wilson, level, n };
 }
 
 export function sdCI(data: number[], level = 0.95) {
@@ -40,6 +47,7 @@ export function diffMeansCI(
 ) {
   const n1 = a.length;
   const n2 = b.length;
+  if (n1 < 2 || n2 < 2) throw new Error("Each group needs at least 2 values.");
   const m1 = mean(a);
   const m2 = mean(b);
   const s1 = stdev(a, true);
@@ -72,6 +80,8 @@ export function diffPropsCI(
   n2: number,
   level = 0.95,
 ) {
+  checkProportion(x1, n1);
+  checkProportion(x2, n2);
   const p1 = x1 / n1;
   const p2 = x2 / n2;
   const diff = p1 - p2;
@@ -84,6 +94,8 @@ export function diffPropsCI(
 export function correlationCI(x: number[], y: number[], level = 0.95) {
   const r = correlation(x, y);
   const n = Math.min(x.length, y.length);
+  if (n < 4) throw new Error("Enter at least 4 pairs for this interval.");
+  if (!(Math.abs(r) < 1 - 1e-12)) throw new Error("The interval is undefined when |r| = 1 or a variable is constant.");
   const z = 0.5 * Math.log((1 + r) / (1 - r));
   const se = 1 / Math.sqrt(n - 3);
   const zcrit = jStat.normal.inv(1 - (1 - level) / 2, 0, 1);

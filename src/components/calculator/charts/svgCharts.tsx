@@ -327,39 +327,58 @@ export function SankeySvg({ flows }: { flows: { from: string; to: string; value:
   );
 }
 
+/** Two sets drawn to a common scale: sizes are [A, B, overlap]. */
 export function VennSvg({ sizes }: { sizes: number[] }) {
-  const [a, b, c] = sizes;
-  if (a == null || b == null) return null;
-  const scale = (n: number) => 40 + Math.sqrt(Math.max(n, 1)) * 8;
-  if (c == null) {
-    const ra = scale(a);
-    const rb = scale(b);
-    return (
-      <SvgFrame label="Venn diagram of two sets">
-        <circle cx={280} cy={CHART_H / 2} r={ra} fill="#0f766e44" stroke={TEAL} />
-        <circle cx={360} cy={CHART_H / 2} r={rb} fill="#14b8a644" stroke="#0d9488" />
-        <text x={240} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="currentColor">{a}</text>
-        <text x={400} y={CHART_H / 2} textAnchor="middle" fontSize={12} fill="currentColor">{b}</text>
-      </SvgFrame>
-    );
+  const [a, b, both] = sizes;
+  if (a == null || b == null || both == null) return null;
+  const biggest = Math.max(a, b, 1);
+  const radius = (n: number) => 105 * Math.sqrt(Math.max(n, 0) / biggest);
+  const ra = radius(a);
+  const rb = radius(b);
+  // Overlapping area of two circles whose centers are d apart.
+  const lens = (d: number) => {
+    if (d >= ra + rb) return 0;
+    if (d <= Math.abs(ra - rb)) return Math.PI * Math.min(ra, rb) ** 2;
+    const angle = (r: number, o: number) => 2 * Math.acos((d * d + r * r - o * o) / (2 * d * r));
+    const ta = angle(ra, rb);
+    const tb = angle(rb, ra);
+    return (ra * ra * (ta - Math.sin(ta)) + rb * rb * (tb - Math.sin(tb))) / 2;
+  };
+  const target = (Math.PI * 105 ** 2 * both) / biggest;
+  let near = Math.abs(ra - rb);
+  let far = ra + rb;
+  for (let i = 0; i < 40; i++) {
+    const mid = (near + far) / 2;
+    if (lens(mid) > target) near = mid;
+    else far = mid;
   }
-  const r1 = scale(a);
-  const r2 = scale(b);
-  const r3 = scale(c);
+  const d = both > 0 ? far : ra + rb + 12;
+  const xa = 320 - (d + rb - ra) / 2;
+  const xb = xa + d;
+  const y = CHART_H / 2;
+  // Center each count in its own region.
+  const labels = [
+    { x: (xa - ra + Math.min(xb - rb, xa + ra)) / 2, text: a - both, show: a > both },
+    { x: (Math.max(xa - ra, xb - rb) + Math.min(xa + ra, xb + rb)) / 2, text: both, show: both > 0 },
+    { x: (Math.max(xa + ra, xb - rb) + xb + rb) / 2, text: b - both, show: b > both },
+  ];
   return (
-    <SvgFrame label="Venn diagram of three sets">
-      <circle cx={260} cy={CHART_H / 2 - 20} r={r1} fill="#0f766e44" stroke={TEAL} />
-      <circle cx={380} cy={CHART_H / 2 - 20} r={r2} fill="#14b8a644" stroke="#0d9488" />
-      <circle cx={320} cy={CHART_H / 2 + 50} r={r3} fill="#5eead433" stroke="#2dd4bf" />
-      <text x={220} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="currentColor">
-        {a}
+    <SvgFrame label={`Venn diagram: only A ${a - both}, both ${both}, only B ${b - both}`}>
+      <circle cx={xa} cy={y} r={ra} fill="#0f766e44" stroke={TEAL} />
+      <circle cx={xb} cy={y} r={rb} fill="#14b8a644" stroke="#0d9488" />
+      <text x={xa - ra} y={24} textAnchor="middle" fontSize={13} fill="currentColor">
+        A ({a})
       </text>
-      <text x={420} y={CHART_H / 2 - 20} textAnchor="middle" fontSize={12} fill="currentColor">
-        {b}
+      <text x={xb + rb} y={24} textAnchor="middle" fontSize={13} fill="currentColor">
+        B ({b})
       </text>
-      <text x={320} y={CHART_H / 2 + 55} textAnchor="middle" fontSize={12} fill="currentColor">
-        {c}
-      </text>
+      {labels
+        .filter((l) => l.show)
+        .map((l) => (
+          <text key={l.x} x={l.x} y={y + 4} textAnchor="middle" fontSize={13} fill="currentColor">
+            {l.text}
+          </text>
+        ))}
     </SvgFrame>
   );
 }

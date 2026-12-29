@@ -12,11 +12,17 @@ function num(input: Input, key: string, fallback?: number) {
   return v;
 }
 
+/** A length: must be greater than 0. */
+function len(input: Input, key: string, fallback?: number) {
+  const v = num(input, key, fallback);
+  if (v <= 0) throw new Error("Lengths must be greater than 0.");
+  return v;
+}
+
 export function runSoupGeometry(engine: string, input: Input): CalcResult | null {
   switch (engine) {
     case "geo-circle": {
-      const r = num(input, "r", 5);
-      if (r < 0) throw new Error("Radius must be ≥ 0.");
+      const r = len(input, "r", 5);
       return ok(
         [
           { label: "Circumference", value: fmt(2 * Math.PI * r) },
@@ -28,8 +34,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-rectangle": {
-      const l = num(input, "length", 8);
-      const w = num(input, "width", 5);
+      const l = len(input, "length", 8);
+      const w = len(input, "width", 5);
       return ok(
         [
           { label: "Area", value: fmt(l * w) },
@@ -41,7 +47,7 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-square": {
-      const s = num(input, "side", 6);
+      const s = len(input, "side", 6);
       return ok(
         [
           { label: "Area", value: fmt(s * s) },
@@ -53,9 +59,12 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-triangle": {
-      const a = num(input, "a", 3);
-      const b = num(input, "b", 4);
-      const c = num(input, "c", 5);
+      const a = len(input, "a", 3);
+      const b = len(input, "b", 4);
+      const c = len(input, "c", 5);
+      if (a + b <= c || a + c <= b || b + c <= a) {
+        throw new Error("These sides cannot form a triangle: each side must be shorter than the other two combined.");
+      }
       const s = (a + b + c) / 2;
       const area = Math.sqrt(Math.max(0, s * (s - a) * (s - b) * (s - c)));
       return ok(
@@ -69,8 +78,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-right-triangle": {
-      const a = num(input, "a", 3);
-      const b = num(input, "b", 4);
+      const a = len(input, "a", 3);
+      const b = len(input, "b", 4);
       const c = Math.hypot(a, b);
       return ok(
         [
@@ -85,15 +94,15 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     case "geo-pythagorean": {
       const mode = input.mode ?? "hyp";
       if (mode === "hyp") {
-        const a = num(input, "a", 3);
-        const b = num(input, "b", 4);
+        const a = len(input, "a", 3);
+        const b = len(input, "b", 4);
         return ok(
           [{ label: "c (hypotenuse)", value: fmt(Math.hypot(a, b)) }],
           [{ title: "Pythagorean theorem", detail: `c=√(a²+b²)` }],
         );
       }
-      const c = num(input, "c", 5);
-      const a = num(input, "a", 3);
+      const c = len(input, "c", 5);
+      const a = len(input, "a", 3);
       if (c <= a) throw new Error("Hypotenuse must be longer than leg a.");
       return ok(
         [{ label: "b (other leg)", value: fmt(Math.sqrt(c * c - a * a)) }],
@@ -102,9 +111,9 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-trapezoid": {
-      const a = num(input, "a", 10);
-      const b = num(input, "b", 6);
-      const h = num(input, "h", 4);
+      const a = len(input, "a", 10);
+      const b = len(input, "b", 6);
+      const h = len(input, "h", 4);
       return ok(
         [{ label: "Area", value: fmt(((a + b) / 2) * h) }],
         [{ title: "Trapezoid", detail: `A=((a+b)/2)·h` }],
@@ -112,8 +121,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-parallelogram": {
-      const b = num(input, "base", 8);
-      const h = num(input, "height", 5);
+      const b = len(input, "base", 8);
+      const h = len(input, "height", 5);
       return ok(
         [{ label: "Area", value: fmt(b * h) }],
         [{ title: "Parallelogram", detail: `A=b·h` }],
@@ -121,8 +130,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-rhombus": {
-      const d1 = num(input, "d1", 8);
-      const d2 = num(input, "d2", 6);
+      const d1 = len(input, "d1", 8);
+      const d2 = len(input, "d2", 6);
       return ok(
         [
           { label: "Area", value: fmt((d1 * d2) / 2) },
@@ -171,7 +180,7 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-sphere": {
-      const r = num(input, "r", 5);
+      const r = len(input, "r", 5);
       return ok(
         [
           { label: "Volume", value: fmt((4 / 3) * Math.PI * r ** 3) },
@@ -182,8 +191,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-cylinder": {
-      const r = num(input, "r", 3);
-      const h = num(input, "h", 10);
+      const r = len(input, "r", 3);
+      const h = len(input, "h", 10);
       return ok(
         [
           { label: "Volume", value: fmt(Math.PI * r * r * h) },
@@ -195,8 +204,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-cone": {
-      const r = num(input, "r", 3);
-      const h = num(input, "h", 9);
+      const r = len(input, "r", 3);
+      const h = len(input, "h", 9);
       const l = Math.hypot(r, h);
       return ok(
         [
@@ -210,7 +219,7 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-cube": {
-      const s = num(input, "side", 4);
+      const s = len(input, "side", 4);
       return ok(
         [
           { label: "Volume", value: fmt(s ** 3) },
@@ -222,9 +231,9 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-box": {
-      const l = num(input, "length", 4);
-      const w = num(input, "width", 3);
-      const h = num(input, "height", 2);
+      const l = len(input, "length", 4);
+      const w = len(input, "width", 3);
+      const h = len(input, "height", 2);
       return ok(
         [
           { label: "Volume", value: fmt(l * w * h) },
@@ -236,8 +245,8 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-pyramid": {
-      const base = num(input, "base", 6);
-      const h = num(input, "height", 8);
+      const base = len(input, "base", 6);
+      const h = len(input, "height", 8);
       return ok(
         [{ label: "Volume (square base)", value: fmt((base * base * h) / 3) }],
         [{ title: "Pyramid", detail: `V=⅓·base area·height` }],
@@ -245,7 +254,7 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-hemisphere": {
-      const r = num(input, "r", 5);
+      const r = len(input, "r", 5);
       return ok(
         [
           { label: "Volume", value: fmt((2 / 3) * Math.PI * r ** 3) },
@@ -257,9 +266,9 @@ export function runSoupGeometry(engine: string, input: Input): CalcResult | null
     }
 
     case "geo-annulus": {
-      const R = num(input, "R", 5);
-      const r = num(input, "r", 3);
-      if (R < r) throw new Error("Outer radius must be ≥ inner radius.");
+      const R = len(input, "R", 5);
+      const r = len(input, "r", 3);
+      if (R <= r) throw new Error("The outer radius must be larger than the inner radius.");
       return ok(
         [{ label: "Area", value: fmt(Math.PI * (R * R - r * r)) }],
         [{ title: "Annulus", detail: `A=π(R²−r²)` }],

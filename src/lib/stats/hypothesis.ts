@@ -26,6 +26,7 @@ export function oneSampleT(
   const n = data.length;
   const m = mean(data);
   const s = stdev(data, true);
+  if (s === 0) throw new Error("Every value is identical, so there is no variation to test.");
   const se = s / Math.sqrt(n);
   const t = (m - mu0) / se;
   const df = n - 1;
@@ -41,7 +42,7 @@ export function oneSampleT(
       : alt === "greater"
         ? ([m - moe, Infinity] as const)
         : ([-Infinity, m + moe] as const);
-  const d = s === 0 ? 0 : (m - mu0) / s;
+  const d = (m - mu0) / s;
   return { n, mean: m, sd: s, se, t, df, p, ci, d, alpha, reject: p < alpha };
 }
 
@@ -68,7 +69,7 @@ export function oneSampleZ(
     se,
     z,
     p,
-    ci: [m - moe, m + moe] as const,
+    ci: [alt === "less" ? -Infinity : m - moe, alt === "greater" ? Infinity : m + moe] as const,
     alpha,
     reject: p < alpha,
   };
@@ -98,6 +99,7 @@ export function twoSampleT(
   const m2 = mean(b);
   const s1 = stdev(a, true);
   const s2 = stdev(b, true);
+  if (s1 === 0 && s2 === 0) throw new Error("Both groups have no variation, so a t-test is undefined.");
   let se: number;
   let df: number;
   let t: number;
@@ -176,6 +178,10 @@ export function oneWayAnova(groups: number[][]) {
   const dfb = k - 1;
   const dfw = N - k;
   const msb = ssb / dfb;
+  if (dfw < 1) throw new Error("At least one group needs 2 or more values.");
+  if (ssw <= 1e-12 * ssb || ssw + ssb === 0) {
+    throw new Error("There is no variation within the groups, so F is undefined.");
+  }
   const msw = ssw / dfw;
   const F = msb / msw;
   const p = 1 - jStat.centralF.cdf(F, dfb, dfw);
@@ -209,6 +215,14 @@ export function welchAnova(groups: number[][]) {
   return { k, ns, means, vars, weights, F, df1, df2, p, grand };
 }
 
+/** Successes must be a whole number from 0 to n. */
+export function checkProportion(x: number, n: number) {
+  if (!Number.isInteger(n) || n < 1) throw new Error("The sample size n must be a whole number of 1 or more.");
+  if (!Number.isInteger(x) || x < 0 || x > n) {
+    throw new Error(`Successes must be a whole number from 0 to n (${n}).`);
+  }
+}
+
 export function oneProportionZ(
   successes: number,
   n: number,
@@ -216,6 +230,8 @@ export function oneProportionZ(
   alt: Alternative = "two-sided",
   alpha = 0.05,
 ) {
+  checkProportion(successes, n);
+  if (!(p0 > 0 && p0 < 1)) throw new Error("The null proportion must be between 0 and 1.");
   const phat = successes / n;
   const se = Math.sqrt((p0 * (1 - p0)) / n);
   const z = (phat - p0) / se;
@@ -241,17 +257,32 @@ export function binomialTest(
   if (p0 < 0 || p0 > 1) throw new Error("p0 must be between 0 and 1.");
 
   const phat = successes / n;
+  // Logs avoid underflow: p0ⁿ is 0 in floating point once n is in the thousands.
+  const logN = jStat.gammaln(n + 1);
+  const pmf = (k: number) => {
+    if (p0 === 0) return Number(k === 0);
+    if (p0 === 1) return Number(k === n);
+    return Math.exp(
+      logN - jStat.gammaln(k + 1) - jStat.gammaln(n - k + 1) + k * Math.log(p0) + (n - k) * Math.log1p(-p0),
+    );
+  };
+  const between = (from: number, to: number) => {
+    let sum = 0;
+    for (let k = from; k <= to; k++) sum += pmf(k);
+    return Math.min(1, sum);
+  };
   let p: number;
   if (alt === "greater") {
-    p = 1 - jStat.binomial.cdf(successes - 1, n, p0);
+    p = between(successes, n);
   } else if (alt === "less") {
-    p = jStat.binomial.cdf(successes, n, p0);
+    p = between(0, successes);
   } else {
-    const pObs = jStat.binomial.pdf(successes, n, p0);
+    // Two-sided: every outcome no more likely than the observed one.
+    const cutoff = pmf(successes) * (1 + 1e-7);
     let sum = 0;
-    for (let i = 0; i <= n; i++) {
-      const pi = jStat.binomial.pdf(i, n, p0);
-      if (pi <= pObs + 1e-15) sum += pi;
+    for (let k = 0; k <= n; k++) {
+      const pk = pmf(k);
+      if (pk <= cutoff) sum += pk;
     }
     p = Math.min(1, sum);
   }
@@ -266,10 +297,13 @@ export function twoProportionZ(
   alt: Alternative = "two-sided",
   alpha = 0.05,
 ) {
+  checkProportion(x1, n1);
+  checkProportion(x2, n2);
   const p1 = x1 / n1;
   const p2 = x2 / n2;
   const pPool = (x1 + x2) / (n1 + n2);
   const se = Math.sqrt(pPool * (1 - pPool) * (1 / n1 + 1 / n2));
+  if (se === 0) throw new Error("Both groups are all successes or all failures, so there is no difference to test.");
   const z = (p1 - p2) / se;
   const p = pFromZ(z, alt);
   return { p1, p2, pPool, se, z, p, alpha, reject: p < alpha };
@@ -277,8 +311,15 @@ export function twoProportionZ(
 
 export function chiSquareGof(observed: number[], expected?: number[]) {
   const n = observed.reduce((a, b) => a + b, 0);
-  const exp =
-    expected ?? observed.map(() => n / observed.length);
+  if (observed.some((o) => o < 0) || n <= 0) throw new Error("Observed counts must be 0 or more, with a positive total.");
+  let exp = expected ?? observed.map(() => n / observed.length);
+  if (exp.length !== observed.length) {
+    throw new Error(`Enter one expected value per category: ${observed.length} observed, ${exp.length} expected.`);
+  }
+  if (exp.some((e) => !(e > 0))) throw new Error("Every expected value must be greater than 0.");
+  // Expected proportions or ratios (e.g. 9:3:3:1) are scaled to the observed total.
+  const expTotal = exp.reduce((a, b) => a + b, 0);
+  if (Math.abs(expTotal - n) > 1e-9 * n) exp = exp.map((e) => (e * n) / expTotal);
   const chi2 = observed.reduce(
     (s, o, i) => s + (o - exp[i]) ** 2 / exp[i],
     0,
@@ -296,6 +337,11 @@ export function chiSquareIndependence(table: number[][]) {
     table.reduce((s, r) => s + r[j], 0),
   );
   const N = rowSums.reduce((a, b) => a + b, 0);
+  if (rows < 2 || cols < 2) throw new Error("The table needs at least 2 rows and 2 columns.");
+  if (table.some((r) => r.some((v) => v < 0))) throw new Error("Counts cannot be negative.");
+  if (rowSums.some((v) => v === 0) || colSums.some((v) => v === 0)) {
+    throw new Error("A row or column adds up to 0. Remove it before running the test.");
+  }
   let chi2 = 0;
   const expected: number[][] = [];
   for (let i = 0; i < rows; i++) {
@@ -311,85 +357,75 @@ export function chiSquareIndependence(table: number[][]) {
   return { chi2, df, p, expected, N };
 }
 
-function factorial(n: number): number {
-  if (n < 0) return NaN;
-  let r = 1;
-  for (let i = 2; i <= n; i++) r *= i;
-  return r;
-}
+const logFactorial = (n: number): number => jStat.gammaln(n + 1);
 
 export function fishersExact(a: number, b: number, c: number, d: number) {
-  const n = a + b + c + d;
-  const hyper = (x: number) =>
-    (factorial(a + b) *
-      factorial(c + d) *
-      factorial(a + c) *
-      factorial(b + d)) /
-    (factorial(n) * factorial(x) * factorial(a + b - x) * factorial(a + c - x) * factorial(n - (a + b) - (a + c) + x));
-
-  const pObs = hyper(a);
-  let p = 0;
-  const maxA = Math.min(a + b, a + c);
-  for (let x = Math.max(0, a + b + c + d - (b + d) - (c + d)); x <= maxA; x++) {
-    // iterate feasible table corners for fixed margins
+  if (![a, b, c, d].every((v) => Number.isInteger(v) && v >= 0)) {
+    throw new Error("Fisher’s exact test needs whole-number counts of 0 or more.");
   }
-  // Two-sided Fisher using all tables with p <= pObs (fixed margins)
+  const n = a + b + c + d;
+  if (n === 0) throw new Error("The table is empty.");
   const row1 = a + b;
   const col1 = a + c;
-  const lo = Math.max(0, row1 + col1 - n);
-  const hi = Math.min(row1, col1);
-  for (let x = lo; x <= hi; x++) {
-    const px =
-      (factorial(row1) *
-        factorial(n - row1) *
-        factorial(col1) *
-        factorial(n - col1)) /
-      (factorial(n) *
-        factorial(x) *
-        factorial(row1 - x) *
-        factorial(col1 - x) *
-        factorial(n - row1 - col1 + x));
-    if (px <= pObs + 1e-12) p += px;
+  const logFixed =
+    logFactorial(row1) + logFactorial(n - row1) + logFactorial(col1) + logFactorial(n - col1) - logFactorial(n);
+  const prob = (x: number) =>
+    Math.exp(
+      logFixed -
+        logFactorial(x) -
+        logFactorial(row1 - x) -
+        logFactorial(col1 - x) -
+        logFactorial(n - row1 - col1 + x),
+    );
+  // Two-sided: sum every table with the same margins that is no more likely than the observed one.
+  const pObs = prob(a);
+  let p = 0;
+  for (let x = Math.max(0, row1 + col1 - n); x <= Math.min(row1, col1); x++) {
+    const px = prob(x);
+    if (px <= pObs * (1 + 1e-7)) p += px;
   }
-  return { p, oddsRatio: (a * d) / (b * c || 1) };
+  const oddsRatio = b * c === 0 ? (a * d === 0 ? NaN : Infinity) : (a * d) / (b * c);
+  return { p: Math.min(1, p), oddsRatio };
 }
 
-/** Exact null distribution of Mann–Whitney U1 via rank-combination enumeration. */
-function mannWhitneyExactP(n1: number, n2: number, U: number, alt: Alternative): number {
-  const N = n1 + n2;
-  const counts = new Map<number, number>();
-  function rec(start: number, left: number, rankSum: number) {
-    if (left === 0) {
-      const u = rankSum - (n1 * (n1 + 1)) / 2;
-      counts.set(u, (counts.get(u) ?? 0) + 1);
-      return;
+/**
+ * Number of ways to choose `take` of the integers 1…n with each possible sum.
+ * Counting by dynamic programming keeps exact rank tests instant at any size used here.
+ */
+function rankSumCounts(n: number, take: number): number[] {
+  const maxSum = (n * (n + 1)) / 2;
+  const ways = Array.from({ length: take + 1 }, () => new Array<number>(maxSum + 1).fill(0));
+  ways[0][0] = 1;
+  for (let r = 1; r <= n; r++) {
+    for (let k = Math.min(take, r); k >= 1; k--) {
+      for (let s = maxSum; s >= r; s--) ways[k][s] += ways[k - 1][s - r];
     }
-    for (let r = start; r <= N - left + 1; r++) {
-      rec(r + 1, left - 1, rankSum + r);
-    }
   }
-  rec(1, n1, 0);
-  let total = 0;
-  let left = 0;
-  let right = 0;
-  let atOrBelow = 0;
-  const Umax = n1 * n2;
-  for (const [u, c] of counts) {
-    total += c;
-    if (u <= U) atOrBelow += c;
-    if (u <= U) left += c;
-    if (u >= Umax - U) right += c;
-  }
-  if (total === 0) return NaN;
-  if (alt === "less") return atOrBelow / total;
-  if (alt === "greater") {
-    let atOrAbove = 0;
-    for (const [u, c] of counts) if (u >= U) atOrAbove += c;
-    return atOrAbove / total;
-  }
-  // Two-sided on min(U1, U2): both tails as extreme as observed U
-  return Math.min(1, (left + right) / total);
+  return ways[take];
 }
+
+/** Tail p-value for a discrete null distribution given as counts per value. */
+function exactTail(counts: number[], observed: number, alt: Alternative): number {
+  let total = 0;
+  let below = 0;
+  let above = 0;
+  counts.forEach((c, v) => {
+    total += c;
+    if (v <= observed) below += c;
+    if (v >= observed) above += c;
+  });
+  if (alt === "less") return below / total;
+  if (alt === "greater") return above / total;
+  return Math.min(1, (2 * Math.min(below, above)) / total);
+}
+
+const tieSum = (values: number[]): number => {
+  const counts = new Map<number, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let s = 0;
+  for (const t of counts.values()) s += t ** 3 - t;
+  return s;
+};
 
 export function mannWhitney(
   a: number[],
@@ -398,47 +434,29 @@ export function mannWhitney(
 ) {
   const n1 = a.length;
   const n2 = b.length;
-  const combined = [
-    ...a.map((v) => ({ v, g: 1 })),
-    ...b.map((v) => ({ v, g: 2 })),
-  ].toSorted((x, y) => x.v - y.v);
-  // average ranks for ties
-  const ranks = new Array(combined.length);
-  let i = 0;
-  let hasTies = false;
-  while (i < combined.length) {
-    let j = i;
-    while (j < combined.length && combined[j].v === combined[i].v) j++;
-    if (j - i > 1) hasTies = true;
-    const avg = (i + 1 + j) / 2;
-    for (let k = i; k < j; k++) ranks[k] = avg;
-    i = j;
-  }
-  let R1 = 0;
-  combined.forEach((item, idx) => {
-    if (item.g === 1) R1 += ranks[idx];
-  });
+  const N = n1 + n2;
+  const pooled = [...a, ...b];
+  const ranks = averageRanks(pooled);
+  const R1 = ranks.slice(0, n1).reduce((s, r) => s + r, 0);
   const U1 = R1 - (n1 * (n1 + 1)) / 2;
   const U2 = n1 * n2 - U1;
   const U = Math.min(U1, U2);
   const mu = (n1 * n2) / 2;
-  const sigma = Math.sqrt((n1 * n2 * (n1 + n2 + 1)) / 12);
-  const z = (U - mu) / sigma;
+  const ties = tieSum(pooled);
+  const sigma = Math.sqrt(((n1 * n2) / 12) * (N + 1 - ties / (N * (N - 1))));
+  if (sigma === 0) throw new Error("All values are identical, so the groups cannot be compared.");
 
-  const useExact = !hasTies && n1 <= 20 && n2 <= 20 && n1 * n2 <= 400;
+  const useExact = ties === 0 && n1 <= 20 && n2 <= 20;
+  let z = (U - mu) / sigma;
   let p: number;
   if (useExact) {
-    // Exact tables are on U1; two-sided uses tails of min(U1, U2).
-    p =
-      alt === "two-sided"
-        ? mannWhitneyExactP(n1, n2, U, "two-sided")
-        : mannWhitneyExactP(n1, n2, U1, alt);
-  } else if (alt === "two-sided") {
-    p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
-  } else if (alt === "less") {
-    p = jStat.normal.cdf((U1 - mu) / sigma, 0, 1);
+    p = exactTail(rankSumCounts(N, n1).slice((n1 * (n1 + 1)) / 2), U1, alt);
   } else {
-    p = 1 - jStat.normal.cdf((U1 - mu) / sigma, 0, 1);
+    // Tie-corrected normal approximation with a 0.5 continuity correction.
+    z = Math.min(0, U - mu + 0.5) / sigma;
+    if (alt === "two-sided") p = Math.min(1, 2 * jStat.normal.cdf(z, 0, 1));
+    else if (alt === "less") p = jStat.normal.cdf((U1 - mu + 0.5) / sigma, 0, 1);
+    else p = 1 - jStat.normal.cdf((U1 - mu - 0.5) / sigma, 0, 1);
   }
   return {
     U,
@@ -451,34 +469,59 @@ export function mannWhitney(
   };
 }
 
-export function wilcoxonSignedRank(x: number[], y?: number[]) {
-  const d = y ? x.map((v, i) => v - y[i]) : x;
-  const nonzero = d
-    .map((v, i) => ({ v: Math.abs(v), sign: Math.sign(v), i }))
-    .filter((o) => o.v !== 0)
-    .toSorted((a, b) => a.v - b.v);
-  const n = nonzero.length;
-  const ranks = new Array(n);
-  let i = 0;
-  while (i < n) {
-    let j = i;
-    while (j < n && nonzero[j].v === nonzero[i].v) j++;
-    const avg = (i + 1 + j) / 2;
-    for (let k = i; k < j; k++) ranks[k] = avg;
-    i = j;
-  }
+export function wilcoxonSignedRank(x: number[], y?: number[], alt: Alternative = "two-sided") {
+  const d = (y ? x.map((v, i) => v - y[i]) : x)
+    // Remove float residue so that 0.3 − 0.2 and 0.2 − 0.1 are recognized as ties.
+    .map((v) => Number(v.toPrecision(12)))
+    .filter((v) => v !== 0);
+  const n = d.length;
+  if (n < 1) throw new Error("Every difference is 0, so there is nothing to rank.");
+  const abs = d.map(Math.abs);
+  const ranks = averageRanks(abs);
   let Wplus = 0;
   let Wminus = 0;
-  nonzero.forEach((o, idx) => {
-    if (o.sign > 0) Wplus += ranks[idx];
-    else Wminus += ranks[idx];
+  d.forEach((v, i) => {
+    if (v > 0) Wplus += ranks[i];
+    else Wminus += ranks[i];
   });
   const W = Math.min(Wplus, Wminus);
   const mu = (n * (n + 1)) / 4;
-  const sigma = Math.sqrt((n * (n + 1) * (2 * n + 1)) / 24);
+  const ties = tieSum(abs);
+  const sigma = Math.sqrt((n * (n + 1) * (2 * n + 1)) / 24 - ties / 48);
   const z = (W - mu) / sigma;
-  const p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
-  return { W, Wplus, Wminus, z, p, n };
+  // With ties, doubling the average ranks makes them whole numbers, so the exact count still works.
+  const useExact = n <= (ties === 0 ? 50 : 25);
+  let p: number;
+  if (useExact) {
+    const counts = new Array<number>(n * (n + 1) + 1).fill(0);
+    counts[0] = 1;
+    for (const rank of ranks) {
+      const r = Math.round(2 * rank);
+      for (let s = counts.length - 1; s >= r; s--) counts[s] += counts[s - r];
+    }
+    p = exactTail(counts, 2 * Wplus, alt);
+  } else {
+    p = pFromZ((Wplus - mu) / sigma, alt);
+  }
+  return { W, Wplus, Wminus, z, p, n, method: useExact ? ("exact" as const) : ("asymptotic" as const) };
+}
+
+/** Friedman test: average ranks within blocks, with tie correction. */
+export function friedmanTest(matrix: number[][]) {
+  const b = matrix.length;
+  const k = matrix[0].length;
+  const rankSums: number[] = Array(k).fill(0);
+  let ties = 0;
+  for (const row of matrix) {
+    averageRanks(row).forEach((r, j) => (rankSums[j] += r));
+    ties += tieSum(row);
+  }
+  const raw = (12 / (b * k * (k + 1))) * rankSums.reduce((s, r) => s + r * r, 0) - 3 * b * (k + 1);
+  const correction = 1 - ties / (b * k * (k * k - 1));
+  if (correction <= 0) throw new Error("Every block has identical values, so there is nothing to rank.");
+  const chi2 = raw / correction;
+  const df = k - 1;
+  return { chi2, df, p: 1 - jStat.chisquare.cdf(chi2, df), rankSums, b, k };
 }
 
 export function kruskalWallis(groups: number[][]) {
@@ -508,7 +551,8 @@ export function kruskalWallis(groups: number[][]) {
       R.reduce((s, r, idx) => s + r ** 2 / ns[idx], 0) -
     3 * (N + 1);
   const denom = 1 - tieCorrection / (N ** 3 - N);
-  const H = denom > 0 ? Hraw / denom : Hraw;
+  if (denom <= 0) throw new Error("Every value is identical, so there is no variation to test.");
+  const H = Hraw / denom;
   const df = k - 1;
   const p = 1 - jStat.chisquare.cdf(H, df);
   return { H, df, p, rankSums: R };
@@ -518,6 +562,7 @@ export function grubbsOutliers(data: number[], alpha = 0.05) {
   const n = data.length;
   const m = mean(data);
   const s = stdev(data, true);
+  if (s === 0) throw new Error("Every value is identical, so there is no variation to test.");
   const indexed = data.map((v, i) => ({ v, i, g: Math.abs(v - m) / s }));
   const rankedIndexed = indexed.toSorted((a, b) => b.g - a.g);
   const G = rankedIndexed[0].g;
@@ -541,7 +586,7 @@ export function shapiroWilkApprox(data: number[]) {
   const m = mean(data);
   const s2 = data.reduce((a, x) => a + (x - m) ** 2, 0) / n;
   const s = Math.sqrt(s2);
-  if (s === 0) return { JB: 0, p: 1, skewness: 0, kurtosis: 0, n };
+  if (s === 0) throw new Error("Every value is identical, so there is no variation to test.");
   const m3 = data.reduce((a, x) => a + ((x - m) / s) ** 3, 0) / n;
   const m4 = data.reduce((a, x) => a + ((x - m) / s) ** 4, 0) / n;
   const JB = (n / 6) * (m3 ** 2 + ((m4 - 3) ** 2) / 4);
@@ -588,32 +633,51 @@ export function scheffePostHoc(
   return results;
 }
 
-/** Monte Carlo Dunnett FWER p for max |T| vs control (fixed seed, reproducible). */
-function dunnettFwerP(absT: number, df: number, ns: number[]): number {
-  if (ns.length < 2) return 1;
-  const n0 = ns[0];
-  const k = ns.length;
-  const M = 10000;
-  let seed = 0xdecafbad;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
-  let hit = 0;
-  for (let m = 0; m < M; m++) {
-    const g = jStat.gamma.inv(rand(), df / 2, 2) / df;
-    const z0 = jStat.normal.inv(rand(), 0, 1);
-    const invG = 1 / Math.sqrt(g);
-    let max = 0;
-    for (let i = 1; i < k; i++) {
-      const rho = Math.sqrt(n0 / (n0 + ns[i]));
-      const z1 = jStat.normal.inv(rand(), 0, 1);
-      const t = (rho * z0 + Math.sqrt(Math.max(0, 1 - rho * rho)) * z1) * invG;
-      max = Math.max(max, Math.abs(t));
+const phi = (z: number) => Math.exp((-z * z) / 2) / Math.sqrt(2 * Math.PI);
+const Phi = (z: number): number => jStat.normal.cdf(z, 0, 1);
+
+/**
+ * E[g(S)] for S = √(χ²_df / df), integrated over u = ln S with the trapezoid rule
+ * (spectrally accurate here because the integrand decays smoothly at both ends).
+ */
+function overScale(df: number, g: (s: number) => number): number {
+  if (df > 20000) return g(1);
+  const spread = 1 / Math.sqrt(2 * df);
+  const h = 0.2 * spread;
+  const logC = Math.LN2 + (df / 2) * Math.log(df / 2) - jStat.gammaln(df / 2);
+  let sum = 0;
+  for (const dir of [1, -1]) {
+    for (let i = dir === 1 ? 0 : 1; ; i++) {
+      const u = dir * i * h;
+      const density = Math.exp(logC + df * u - (df / 2) * Math.exp(2 * u));
+      if (density < 1e-14) break;
+      sum += density * g(Math.exp(u));
     }
-    if (max >= absT) hit++;
   }
-  return hit / M;
+  return sum * h;
+}
+
+/** E[g(Z)] for standard normal Z. */
+function overNormal(g: (z: number) => number): number {
+  const h = 0.1;
+  let sum = 0;
+  for (let i = -80; i <= 80; i++) sum += phi(i * h) * g(i * h);
+  return sum * h;
+}
+
+/** Two-sided Dunnett p: P(max |T_i| ≥ t) for comparisons that share the control group. */
+function dunnettFwerP(absT: number, df: number, ns: number[]): number {
+  if (ns.length < 2 || !(absT > 0)) return 1;
+  const loadings = ns.slice(1).map((ni) => Math.sqrt(ni / (ns[0] + ni)));
+  const inside = overScale(df, (s) =>
+    overNormal((z) =>
+      loadings.reduce((prod, b) => {
+        const r = Math.sqrt(1 - b * b);
+        return prod * (Phi((absT * s - b * z) / r) - Phi((-absT * s - b * z) / r));
+      }, 1),
+    ),
+  );
+  return Math.min(1, Math.max(0, 1 - inside));
 }
 
 /** Dunnett: each treatment vs first group (control). */
@@ -636,32 +700,11 @@ export function dunnettPostHoc(
   return results;
 }
 
-/**
- * P(Q_{k,ν} > q) for the studentized range via Monte Carlo
- * (jStat has no ptukey). Fixed seed → reproducible p-values.
- * Higher draw count keeps large-p pairs closer to scipy.stats.studentized_range.
- */
-export function studentizedRangeP(q: number, k: number, df: number, draws = 80000): number {
+/** P(Q_{k,ν} > q) for the studentized range, by numerical integration. */
+export function studentizedRangeP(q: number, k: number, df: number): number {
   if (!(q > 0) || k < 2 || !(df > 0)) return 1;
-  let seed = 0x9e3779b9;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
-  let hit = 0;
-  for (let m = 0; m < draws; m++) {
-    const chi = jStat.gamma.inv(rand(), df / 2, 2);
-    const s = Math.sqrt(chi / df);
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (let i = 0; i < k; i++) {
-      const z = jStat.normal.inv(rand(), 0, 1);
-      minZ = Math.min(minZ, z);
-      maxZ = Math.max(maxZ, z);
-    }
-    if ((maxZ - minZ) / s >= q) hit++;
-  }
-  return hit / draws;
+  const inside = overScale(df, (s) => k * overNormal((z) => (Phi(z) - Phi(z - q * s)) ** (k - 1)));
+  return Math.min(1, Math.max(0, 1 - inside));
 }
 
 /** Games–Howell: Welch pairwise t; p from studentized range with |t|√2. */
@@ -718,11 +761,11 @@ export function dunnPostHoc(groups: number[][]): PairwiseResult[] {
   // Tie correction for average ranks SE
   const tieCounts = new Map<number, number>();
   for (const v of flat) tieCounts.set(v, (tieCounts.get(v) ?? 0) + 1);
-  let tieSum = 0;
+  let tieTotal = 0;
   for (const t of tieCounts.values()) {
-    if (t > 1) tieSum += t ** 3 - t;
+    if (t > 1) tieTotal += t ** 3 - t;
   }
-  const denom = Math.sqrt(((N * (N + 1)) / 12 - tieSum / (12 * (N - 1))));
+  const denom = Math.sqrt(((N * (N + 1)) / 12 - tieTotal / (12 * (N - 1))));
   const m = (groups.length * (groups.length - 1)) / 2;
   const results: PairwiseResult[] = [];
   for (let i = 0; i < groups.length; i++) {
@@ -816,7 +859,10 @@ function olsFit(y: number[], X: number[][]) {
   const my = mean(y);
   const sst = y.reduce((s, yi) => s + (yi - my) ** 2, 0);
   const sse = y.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
-  const mse = sse / Math.max(1, n - q);
+  if (n <= q) {
+    throw new Error("There are no replicates left to estimate error. Add more observations per group or cell.");
+  }
+  const mse = sse / (n - q);
   return { beta, fitted, sse, mse, n, q, sst };
 }
 
@@ -829,7 +875,10 @@ function solveLinear(A: number[][], b: number[]): number[] {
       if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
     }
     [M[col], M[pivot]] = [M[pivot], M[col]];
-    const div = M[col][col] || 1e-12;
+    const div = M[col][col];
+    if (Math.abs(div) < 1e-12 * Math.max(Math.abs(A[col][col]), 1e-300)) {
+      throw new Error("Some factor combinations have no observations (or a covariate repeats another column), so the effects cannot be separated.");
+    }
     for (let j = col; j <= n; j++) M[col][j] /= div;
     for (let r = 0; r < n; r++) {
       if (r === col) continue;

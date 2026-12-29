@@ -299,8 +299,8 @@ export function ResultsReport({
                     3. Work done
                   </h4>
                   <ol className="list-decimal pl-5 text-muted-foreground">
-                    {result.steps.map((s) => (
-                      <li key={s.title}>
+                    {result.steps.map((s, i) => (
+                      <li key={`${i}-${s.title}`}>
                         <span className="font-medium text-foreground">{s.title}</span> — {s.detail}
                       </li>
                     ))}
@@ -311,8 +311,8 @@ export function ResultsReport({
                     4. End results
                   </h4>
                   <ul className="flex flex-col gap-1 text-muted-foreground">
-                    {result.fields.map((f) => (
-                      <li key={f.label}>
+                    {result.fields.map((f, i) => (
+                      <li key={`${i}-${f.label}`}>
                         <span className="font-medium text-foreground">{f.label}:</span>{" "}
                         <span className="font-mono text-xs">{f.value}</span>
                       </li>

@@ -1,3 +1,4 @@
+import { when } from "@/lib/calculators/fieldHelpers";
 import type { FieldDef } from "@/lib/calculators/fields";
 
 export function fieldsAdv(engine: string): FieldDef[] | null {
@@ -33,15 +34,17 @@ export function fieldsAdv(engine: string): FieldDef[] | null {
           engine === "point-biserial" ? "0,12.5\n1,18.2\n0,11.0" : "1,2\n2,4\n3,5\n4,4\n5,7",
           engine === "point-biserial" ? "0,10\n0,12\n0,11\n1,15\n1,14\n1,16\n0,13\n1,17" : undefined,
         ),
+        n("alpha", "Significance level α", "0.05"),
       ];
     case "bartlett":
     case "hartley-fmax":
       return [
         area(
           "data",
-          "Groups (blank-line separated)",
-          "1,2,3,4\n\n5,6,7,9\n\n2,3,3,4",
+          "Groups (one per line)",
+          "1, 2, 3, 4\n5, 6, 7, 9\n2, 3, 3, 4",
         ),
+        ...(engine === "bartlett" ? [n("alpha", "Significance level α", "0.05")] : []),
       ];
     case "bonferroni":
       return [
@@ -49,7 +52,7 @@ export function fieldsAdv(engine: string): FieldDef[] | null {
         n("alpha", "Familywise α", "0.05"),
       ];
     case "chi-homogeneity":
-      return [area("data", "Populations × categories counts", "20,30,25\n18,22,40")];
+      return [area("data", "Populations × categories counts", "20,30,25\n18,22,40"), n("alpha", "Significance level α", "0.05")];
     case "bayes-rule":
       return [
         n("prior", "Prior P(A)", "0.01"),
@@ -95,12 +98,10 @@ export function fieldsAdv(engine: string): FieldDef[] | null {
           { value: "exponential", label: "Exponential" },
         ], "normal"),
         n("n", "Draws", "5000"),
-        n("mean", "Mean (normal)", "0"),
-        n("sd", "SD (normal)", "1"),
-        n("a", "Min (uniform)", "0"),
-        n("b", "Max (uniform)", "1"),
-        n("lambda", "λ (exponential)", "1"),
-        n("threshold", "Optional P(X>thr)", "1.96"),
+        ...when("dist", ["normal"], n("mean", "Mean", "0"), n("sd", "SD", "1")),
+        ...when("dist", ["uniform"], n("a", "Minimum", "0"), n("b", "Maximum", "1")),
+        ...when("dist", ["exponential"], n("lambda", "Rate λ", "1")),
+        n("threshold", "Threshold t for P(X > t), optional", "0.5"),
       ];
     case "tost":
       return [
@@ -128,7 +129,7 @@ export function fieldsAdv(engine: string): FieldDef[] | null {
           { value: "mul", label: "Multiply A×B" },
         ], "det"),
         area("a", "Matrix A", "1,2\n3,4"),
-        area("b", "Matrix B (add/mul)", "5,6\n7,8"),
+        ...when("op", ["add", "mul"], area("b", "Matrix B", "5,6\n7,8")),
       ];
     case "stratified-n":
       return [

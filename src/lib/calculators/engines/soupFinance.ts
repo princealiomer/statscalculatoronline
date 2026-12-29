@@ -16,7 +16,9 @@ function num(input: Input, key: string, fallback?: number) {
 function pmt(principal: number, annualRatePct: number, years: number, periodsPerYear = 12) {
   const n = years * periodsPerYear;
   const r = annualRatePct / 100 / periodsPerYear;
-  if (n <= 0) throw new Error("Term must be positive.");
+  if (!(n > 0)) throw new Error("Term must be positive.");
+  if (principal <= 0) throw new Error("The loan amount must be greater than 0.");
+  if (annualRatePct < 0) throw new Error("The interest rate cannot be negative.");
   if (r === 0) return principal / n;
   return (principal * r * (1 + r) ** n) / ((1 + r) ** n - 1);
 }
@@ -94,6 +96,7 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
       const begin = num(input, "begin", 10000);
       const end = num(input, "end", 16000);
       const years = num(input, "years", 4);
+      if (end < 0) throw new Error("The ending value cannot be negative.");
       if (begin <= 0 || years <= 0) throw new Error("Begin value and years must be positive.");
       const cagr = (end / begin) ** (1 / years) - 1;
       return ok(
@@ -188,6 +191,7 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
     case "reverse-sales-tax": {
       const total = num(input, "total", 108.25);
       const rate = num(input, "rate", 8.25);
+      if (rate <= -100) throw new Error("Enter a tax rate of 0% or more.");
       const pretax = total / (1 + rate / 100);
       return ok(
         [
@@ -200,7 +204,7 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
 
     case "rule-of-72": {
       const rate = num(input, "rate", 8);
-      if (rate === 0) throw new Error("Rate cannot be 0.");
+      if (rate <= 0) throw new Error("The rate must be greater than 0.");
       const years = 72 / rate;
       return ok(
         [{ label: "Years to double", value: fmt(years) }],
@@ -242,8 +246,10 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
       const rate = num(input, "rate", 10) / 100;
       const cashflows = (input.cashflows ?? "")
         .split(/[,\s]+/)
-        .map(Number)
-        .filter((v) => Number.isFinite(v));
+        .filter(Boolean)
+        .map((v) => Number(v.replace(/[$€£]/g, "")));
+      if (!cashflows.every(Number.isFinite)) throw new Error("Every cash flow must be a number.");
+      if (rate <= -1) throw new Error("The discount rate must be greater than −100%.");
       if (!cashflows.length) throw new Error("Enter cash flows (comma-separated, t=0 first).");
       const npv = cashflows.reduce((s, cf, t) => s + cf / (1 + rate) ** t, 0);
       return ok(
@@ -259,6 +265,7 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
       const salary = num(input, "salary", 75000);
       const hours = num(input, "hours", 40);
       const weeks = num(input, "weeks", 52);
+      if (hours <= 0 || weeks <= 0) throw new Error("Hours and weeks must be greater than 0.");
       const hourly = salary / (hours * weeks);
       return ok(
         [
@@ -293,7 +300,8 @@ export function runSoupFinance(engine: string, input: Input): CalcResult | null 
       return ok(
         [
           { label: "Future equivalent", value: fmt(future, 2) },
-          { label: "Purchasing power loss", value: fmt(future - amount, 2) },
+          { label: "Extra needed to buy the same", value: fmt(future - amount, 2) },
+          { label: `Buying power of ${fmt(amount, 2)} then`, value: fmt(amount / (1 + rate / 100) ** years, 2) },
         ],
         [{ title: "Inflation", detail: `A(1+i)^t` }],
       );

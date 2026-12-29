@@ -1,7 +1,9 @@
 import jStat from "jstat";
 import { fmt, fmtP, apaTest, type CalcResult } from "@/lib/stats/format";
 import { correlation, mean, stdev, variance } from "@/lib/stats/descriptive";
-import { parseMatrix, parseNumbers, parsePaired } from "@/lib/stats/parse";
+import { parseLineGroups, parseNumbers, parsePaired, parseTable } from "@/lib/stats/parse";
+import { multipleLinearRegression, simpleLinearRegression } from "@/lib/stats/regression";
+import { randUnit } from "./random";
 
 type Input = Record<string, string>;
 
@@ -55,9 +57,32 @@ function kendallTau(x: number[], y: number[]) {
     }
   }
   const n0 = (n * (n - 1)) / 2;
+  if (tiesX === n0 || tiesY === n0) throw new Error("One variable has the same value in every pair, so correlation is undefined.");
   const denom = Math.sqrt((n0 - tiesX) * (n0 - tiesY));
-  const tau = denom === 0 ? 0 : (concordant - discordant) / denom;
-  return { tau, concordant, discordant, n0 };
+  const tau = (concordant - discordant) / denom;
+  // Tie-corrected normal approximation for S = C − D.
+  const groupSums = (arr: number[]) => {
+    const m = new Map<number, number>();
+    for (const v of arr) m.set(v, (m.get(v) ?? 0) + 1);
+    let v0 = 0;
+    let v1 = 0;
+    let v2 = 0;
+    for (const t of m.values()) {
+      v0 += t * (t - 1) * (2 * t + 5);
+      v1 += t * (t - 1);
+      v2 += t * (t - 1) * (t - 2);
+    }
+    return { v0, v1, v2 };
+  };
+  const gx = groupSums(x);
+  const gy = groupSums(y);
+  const varS =
+    (n * (n - 1) * (2 * n + 5) - gx.v0 - gy.v0) / 18 +
+    (gx.v1 * gy.v1) / (2 * n * (n - 1)) +
+    (gx.v2 * gy.v2) / (9 * n * (n - 1) * (n - 2));
+  const z = (concordant - discordant) / Math.sqrt(varS);
+  const p = 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
+  return { tau, concordant, discordant, n0, z, p };
 }
 
 function pointBiserial(binary: number[], continuous: number[]) {
@@ -93,14 +118,14 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "p (approx)", value: fmtP(p) },
         ],
         [{ title: "Spearman", detail: "Pearson correlation of ranks" }],
-        apaTest({ test: "Spearman rank correlation", statistic: "ρ", value: r, p, df: n - 2 }),
+        apaTest({ test: "Spearman rank correlation", statistic: "ρ", value: r, p, df: n - 2, alpha: num(input, "alpha", 0.05) }),
       );
     }
 
     case "kendall": {
       const { x, y } = parsePaired(input.data ?? "");
       if (x.length < 3) throw new Error("Enter at least 3 paired observations.");
-      const { tau, concordant, discordant, n0 } = kendallTau(x, y);
+      const { tau, concordant, discordant, n0, z, p } = kendallTau(x, y);
       return ok(
         [
           { label: "n", value: x.length },
@@ -108,8 +133,11 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "Concordant pairs", value: concordant },
           { label: "Discordant pairs", value: discordant },
           { label: "Total pairs", value: n0 },
+          { label: "z", value: fmt(z) },
+          { label: "p (normal approx)", value: fmtP(p) },
         ],
         [{ title: "Kendall tau-b", detail: `(C − D) / √[(n0−tx)(n0−ty)]` }],
+        apaTest({ test: "Kendall rank correlation", statistic: "τ", value: tau, p, alpha: num(input, "alpha", 0.05) }),
       );
     }
 
@@ -128,28 +156,18 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "p (approx)", value: fmtP(p) },
         ],
         [{ title: "Point-biserial", detail: "Correlation of dichotomous x with continuous y" }],
-        apaTest({ test: "Point-biserial correlation", statistic: "rpb", value: rpb, p, df: n - 2 }),
+        apaTest({ test: "Point-biserial correlation", statistic: "rpb", value: rpb, p, df: n - 2, alpha: num(input, "alpha", 0.05) }),
       );
     }
 
     case "bartlett": {
-      const groups = parseMatrix(input.data ?? "").length
-        ? parseMatrix(input.data ?? "")
-        : input.data
-            ?.split(/\n\s*\n/)
-            .map((g) => parseNumbers(g))
-            .filter((g) => g.length >= 2) ?? [];
-      // Also support blank-line groups via parseGroups-like split
-      let gs = groups;
-      if (gs.length < 2) {
-        const chunks = (input.data ?? "").trim().split(/\n\s*\n/);
-        gs = chunks.map((c) => parseNumbers(c)).filter((g) => g.length >= 2);
-      }
-      if (gs.length < 2) throw new Error("Paste 2+ groups (blank-line separated).");
+      const gs = parseLineGroups(input.data ?? "");
+      if (gs.length < 2) throw new Error("Enter 2 or more groups, one group per line, each with 2+ values.");
       const k = gs.length;
       const ni = gs.map((g) => g.length);
       const N = ni.reduce((a, b) => a + b, 0);
       const si2 = gs.map((g) => variance(g, true));
+      if (si2.some((v) => v === 0)) throw new Error("A group has identical values (variance 0), so Bartlett’s test is undefined.");
       const sp2 = si2.reduce((s, v, i) => s + (ni[i] - 1) * v, 0) / (N - k);
       let numer = (N - k) * Math.log(sp2);
       let denomCorr = 0;
@@ -170,15 +188,15 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "p", value: fmtP(p) },
         ],
         [{ title: "Bartlett’s test", detail: "Homogeneity of variances" }],
-        apaTest({ test: "Bartlett test", statistic: "χ²", value: chi2, df, p }),
+        apaTest({ test: "Bartlett test", statistic: "χ²", value: chi2, df, p, alpha: num(input, "alpha", 0.05) }),
       );
     }
 
     case "hartley-fmax": {
-      const chunks = (input.data ?? "").trim().split(/\n\s*\n/);
-      const gs = chunks.map((c) => parseNumbers(c)).filter((g) => g.length >= 2);
-      if (gs.length < 2) throw new Error("Paste 2+ groups (blank-line separated).");
+      const gs = parseLineGroups(input.data ?? "");
+      if (gs.length < 2) throw new Error("Enter 2 or more groups, one group per line, each with 2+ values.");
       const vars = gs.map((g) => variance(g, true));
+      if (vars.some((v) => v === 0)) throw new Error("A group has identical values (variance 0), so Fmax is undefined.");
       const fmax = Math.max(...vars) / Math.min(...vars);
       return ok(
         [
@@ -194,6 +212,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
     case "bonferroni": {
       const pvals = parseNumbers(input.pvalues ?? input.data ?? "");
       if (pvals.length < 1) throw new Error("Enter p-values.");
+      if (pvals.some((v) => v < 0 || v > 1)) throw new Error("Every p-value must be between 0 and 1.");
       const alpha = num(input, "alpha", 0.05);
       const m = pvals.length;
       const adjAlpha = alpha / m;
@@ -214,11 +233,15 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "chi-homogeneity": {
       // Same math as independence; labeled as homogeneity of proportions across populations
-      const table = parseMatrix(input.data ?? "");
+      const table = parseTable(input.data ?? "");
       if (table.length < 2 || table[0].length < 2) throw new Error("Paste a contingency table (rows = populations).");
       const rowSums = table.map((r) => r.reduce((a, b) => a + b, 0));
       const colSums = table[0].map((_, j) => table.reduce((s, r) => s + r[j], 0));
       const N = rowSums.reduce((a, b) => a + b, 0);
+      if (table.flat().some((v) => v < 0)) throw new Error("Counts cannot be negative.");
+      if ([...rowSums, ...colSums].some((v) => v === 0)) {
+        throw new Error("A row or column adds up to 0. Remove it before running the test.");
+      }
       let chi2 = 0;
       for (let i = 0; i < table.length; i++) {
         for (let j = 0; j < table[0].length; j++) {
@@ -236,7 +259,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "N", value: N },
         ],
         [{ title: "Chi-square homogeneity", detail: "Compare categorical distributions across populations" }],
-        apaTest({ test: "Chi-square test of homogeneity", statistic: "χ²", value: chi2, df, p }),
+        apaTest({ test: "Chi-square test of homogeneity", statistic: "χ²", value: chi2, df, p, alpha: num(input, "alpha", 0.05) }),
       );
     }
 
@@ -246,8 +269,10 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const spec = num(input, "specificity", 0.9);
       if ([prior, sens, spec].some((v) => v < 0 || v > 1)) throw new Error("Probabilities must be in [0,1].");
       const pPos = sens * prior + (1 - spec) * (1 - prior);
+      if (pPos === 0) throw new Error("A positive result is impossible with these inputs, so P(A|+) is undefined.");
       const post = (sens * prior) / pPos;
       const pNeg = (1 - sens) * prior + spec * (1 - prior);
+      if (pNeg === 0) throw new Error("A negative result is impossible with these inputs, so P(A|−) is undefined.");
       const postNeg = ((1 - sens) * prior) / pNeg;
       return ok(
         [
@@ -265,6 +290,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const n = Math.floor(num(input, "n", 10));
       const probs = parseNumbers(input.probs || "0.2,0.3,0.5");
       const counts = parseNumbers(input.counts || "2,3,5");
+      if (probs.some((v) => v < 0)) throw new Error("Probabilities cannot be negative.");
+      if (counts.some((v) => v < 0 || !Number.isInteger(v))) throw new Error("Counts must be whole numbers of 0 or more.");
       if (probs.length !== counts.length) throw new Error("probs and counts must have equal length.");
       if (Math.abs(probs.reduce((a, b) => a + b, 0) - 1) > 1e-6) throw new Error("Probabilities must sum to 1.");
       if (counts.reduce((a, b) => a + b, 0) !== n) throw new Error("Counts must sum to n.");
@@ -272,7 +299,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       // n! / (n1! n2! ...) * p1^n1 ...
       for (let i = 2; i <= n; i++) logP += Math.log(i);
       for (const c of counts) for (let i = 2; i <= c; i++) logP -= Math.log(i);
-      for (let i = 0; i < counts.length; i++) logP += counts[i] * Math.log(probs[i]);
+      for (let i = 0; i < counts.length; i++) if (counts[i] > 0) logP += counts[i] * Math.log(probs[i]);
       return ok(
         [
           { label: "n", value: n },
@@ -285,11 +312,12 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "fleiss-kappa": {
       // rows = subjects, cols = category counts across raters
-      const table = parseMatrix(input.data ?? "");
+      const table = parseTable(input.data ?? "");
       if (table.length < 2 || table[0].length < 2) throw new Error("Paste subjects × category counts.");
       const N = table.length;
       const k = table[0].length;
       const n = table[0].reduce((a, b) => a + b, 0);
+      if (n < 2) throw new Error("Fleiss’ kappa needs at least 2 raters per subject.");
       if (!table.every((r) => r.reduce((a, b) => a + b, 0) === n)) {
         throw new Error("Each subject row must sum to the same number of raters n.");
       }
@@ -306,7 +334,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       pBar /= N;
       for (let j = 0; j < k; j++) pj[j] /= N * n;
       const pe = pj.reduce((s, p) => s + p * p, 0);
-      const kappa = (pBar - pe) / (1 - pe || 1);
+      if (pe === 1) throw new Error("Every rating is in the same category, so kappa is undefined.");
+      const kappa = (pBar - pe) / (1 - pe);
       return ok(
         [
           { label: "Subjects N", value: N },
@@ -335,7 +364,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
         else if (p === n) beats += 0.5;
       }
       const auc = beats / (pos.length * neg.length);
-      const thr = num(input, "threshold", mean(scores));
+      const thr = input.threshold?.trim() ? num(input, "threshold") : mean(scores);
       const tp = scores.filter((s, i) => s >= thr && labels[i] === 1).length;
       const fp = scores.filter((s, i) => s >= thr && labels[i] === 0).length;
       const tn = scores.filter((s, i) => s < thr && labels[i] === 0).length;
@@ -356,7 +385,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
     }
 
     case "hierarchical-cluster": {
-      const m = parseMatrix(input.data ?? "");
+      const m = parseTable(input.data ?? "");
       if (m.length < 2) throw new Error("Paste a numeric matrix (rows = observations).");
       const kWant = Math.min(m.length, Math.max(1, Math.floor(num(input, "k", 2))));
       // Agglomerative single-linkage until k clusters
@@ -389,8 +418,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "Observations", value: m.length },
           { label: "Clusters k", value: clusters.length },
           ...clusters.map((c, i) => ({
-            label: `Cluster ${i + 1} (0-based rows)`,
-            value: c.toSorted((a, b) => a - b).join(", "),
+            label: `Cluster ${i + 1} rows`,
+            value: c.map((v) => v + 1).toSorted((a, b) => a - b).join(", "),
           })),
         ],
         [{ title: "Hierarchical clustering", detail: "Agglomerative single-linkage" }],
@@ -398,13 +427,21 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
     }
 
     case "kmeans": {
-      const m = parseMatrix(input.data ?? "");
+      const m = parseTable(input.data ?? "");
       if (m.length < 2) throw new Error("Paste a numeric matrix.");
       const k = Math.min(m.length, Math.max(1, Math.floor(num(input, "k", 2))));
       const dim = m[0].length;
-      const cents = m.slice(0, k).map((r) => [...r]);
+      // Farthest-point seeding: deterministic, and avoids starting with near-duplicate rows.
+      const overall = Array.from({ length: dim }, (_, d) => mean(m.map((r) => r[d])));
+      const cents: number[][] = [];
+      while (cents.length < k) {
+        const gap = m.map((r) =>
+          cents.length ? Math.min(...cents.map((c) => euclid(r, c))) : euclid(r, overall),
+        );
+        cents.push([...m[gap.indexOf(Math.max(...gap))]]);
+      }
       let assign = Array(m.length).fill(0);
-      for (let iter = 0; iter < 25; iter++) {
+      for (let iter = 0; iter < 100; iter++) {
         assign = m.map((row) => {
           let best = 0;
           let bestD = Infinity;
@@ -432,7 +469,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       return ok(
         [
           { label: "k", value: k },
-          { label: "Assignments", value: assign.join(", ") },
+          { label: "Cluster of each row", value: assign.map((c) => c + 1).join(", ") },
           ...cents.map((c, i) => ({ label: `Centroid ${i + 1}`, value: c.map((v) => fmt(v)).join(", ") })),
         ],
         [{ title: "k-means", detail: "Lloyd iterations (Euclidean)" }],
@@ -441,49 +478,21 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "mediator": {
       // Baron-Kenny style paths from columns y,x,m
-      const rows = parseMatrix(input.data ?? "");
+      const rows = parseTable(input.data ?? "");
       if (rows.length < 5 || rows[0].length < 3) throw new Error("Paste rows as y,x,m");
       const y = rows.map((r) => r[0]);
       const x = rows.map((r) => r[1]);
       const m = rows.map((r) => r[2]);
       const n = y.length;
-      const regress = (yy: number[], xx: number[]) => {
-        const mx = mean(xx);
-        const my = mean(yy);
-        let sxx = 0;
-        let sxy = 0;
-        for (let i = 0; i < n; i++) {
-          sxx += (xx[i] - mx) ** 2;
-          sxy += (xx[i] - mx) * (yy[i] - my);
-        }
-        const b = sxy / sxx;
-        const a = my - b * mx;
-        return { a, b };
-      };
-      const pathC = regress(y, x).b;
-      const pathA = regress(m, x).b;
-      // y ~ x + m
-      const mx = mean(x);
-      const mm = mean(m);
-      const my = mean(y);
-      let sxx = 0;
-      let smm = 0;
-      let sxm = 0;
-      let sxy = 0;
-      let smy = 0;
-      for (let i = 0; i < n; i++) {
-        const dx = x[i] - mx;
-        const dm = m[i] - mm;
-        const dy = y[i] - my;
-        sxx += dx * dx;
-        smm += dm * dm;
-        sxm += dx * dm;
-        sxy += dx * dy;
-        smy += dm * dy;
-      }
-      const det = sxx * smm - sxm * sxm;
-      const pathCprime = (sxy * smm - smy * sxm) / det;
-      const pathB = (smy * sxx - sxy * sxm) / det;
+      const pathC = simpleLinearRegression(x, y).slope;
+      const first = simpleLinearRegression(x, m);
+      const pathA = first.slope;
+      const full = multipleLinearRegression(x.map((xi, i) => [xi, m[i]]), y);
+      const pathCprime = full.beta[1];
+      const pathB = full.beta[2];
+      const sobelSE = Math.sqrt((pathB * first.seSlope) ** 2 + (pathA * full.se[2]) ** 2);
+      const sobelZ = (pathA * pathB) / sobelSE;
+      const sobelP = 2 * (1 - jStat.normal.cdf(Math.abs(sobelZ), 0, 1));
       const indirect = pathA * pathB;
       return ok(
         [
@@ -493,6 +502,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "b (M→Y | X)", value: fmt(pathB) },
           { label: "c′ (X→Y | M)", value: fmt(pathCprime) },
           { label: "Indirect a·b", value: fmt(indirect) },
+          { label: "Sobel z", value: fmt(sobelZ) },
+          { label: "Sobel p", value: fmtP(sobelP) },
         ],
         [{ title: "Mediator paths", detail: "OLS Baron–Kenny path estimates (educational)" }],
       );
@@ -500,45 +511,21 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "moderator": {
       // y ~ x + w + x*w ; columns y,x,w
-      const rows = parseMatrix(input.data ?? "");
+      const rows = parseTable(input.data ?? "");
       if (rows.length < 5 || rows[0].length < 3) throw new Error("Paste rows as y,x,w");
       const y = rows.map((r) => r[0]);
       const x = rows.map((r) => r[1] - mean(rows.map((z) => z[1])));
       const w = rows.map((r) => r[2] - mean(rows.map((z) => z[2])));
       const xw = x.map((xi, i) => xi * w[i]);
-      const n = y.length;
-      // Solve 3-predictor OLS with intercept via normal equations (4x4)
-      const X = y.map((_, i) => [1, x[i], w[i], xw[i]]);
-      const xtx = Array.from({ length: 4 }, () => Array(4).fill(0));
-      const xty = Array(4).fill(0);
-      for (let i = 0; i < n; i++) {
-        for (let a = 0; a < 4; a++) {
-          xty[a] += X[i][a] * y[i];
-          for (let b = 0; b < 4; b++) xtx[a][b] += X[i][a] * X[i][b];
-        }
-      }
-      // Gaussian elimination
-      const A = xtx.map((row, i) => [...row, xty[i]]);
-      for (let col = 0; col < 4; col++) {
-        let piv = col;
-        for (let r = col + 1; r < 4; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
-        [A[col], A[piv]] = [A[piv], A[col]];
-        const div = A[col][col] || 1e-12;
-        for (let j = col; j < 5; j++) A[col][j] /= div;
-        for (let r = 0; r < 4; r++) {
-          if (r === col) continue;
-          const f = A[r][col];
-          for (let j = col; j < 5; j++) A[r][j] -= f * A[col][j];
-        }
-      }
-      const beta = A.map((r) => r[4]);
+      const fit = multipleLinearRegression(x.map((xi, i) => [xi, w[i], xw[i]]), y);
+      const names = ["Intercept", "b_X", "b_W", "b_XW (interaction)"];
       return ok(
         [
-          { label: "n", value: n },
-          { label: "Intercept", value: fmt(beta[0]) },
-          { label: "b_X", value: fmt(beta[1]) },
-          { label: "b_W", value: fmt(beta[2]) },
-          { label: "b_XW (interaction)", value: fmt(beta[3]) },
+          { label: "n", value: fit.n },
+          ...names.map((label, i) => ({ label, value: fmt(fit.beta[i]) })),
+          { label: "t (interaction)", value: fmt(fit.t[3]) },
+          { label: "p (interaction)", value: fmtP(fit.pValues[3]) },
+          { label: "R²", value: fmt(fit.r2) },
         ],
         [{ title: "Moderator model", detail: "Centered y ~ x + w + x·w" }],
       );
@@ -547,7 +534,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
     case "gage-rr": {
       // Nested/crossed simplified: operators × parts matrix of means OR list of replicates
       // Input: rows = parts, cols = operators (one measurement each) — ANOVA Gage R&R approx
-      const table = parseMatrix(input.data ?? "");
+      const table = parseTable(input.data ?? "");
       if (table.length < 2 || table[0].length < 2) throw new Error("Paste parts × operators measurements.");
       const p = table.length;
       const o = table[0].length;
@@ -591,9 +578,11 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
     case "process-cap-nonnormal": {
       // Percentile method capability
       const data = parseNumbers(input.data ?? "");
+      if (new Set(data).size < 3) throw new Error("The data needs more variation to estimate capability.");
       if (data.length < 10) throw new Error("Enter at least 10 observations.");
       const lsl = num(input, "lsl");
       const usl = num(input, "usl");
+      if (usl <= lsl) throw new Error("The upper spec limit must be greater than the lower spec limit.");
       const sorted = data.toSorted((a, b) => a - b);
       const q = (p: number) => {
         const idx = (p / 100) * (sorted.length - 1);
@@ -623,28 +612,39 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const n = Math.min(100000, Math.max(100, Math.floor(num(input, "n", 5000))));
       const dist = (input.dist ?? "normal").toLowerCase();
       const samples: number[] = [];
+      const [a, b, lambda, mu, sigma] = [
+        num(input, "a", 0),
+        num(input, "b", 1),
+        num(input, "lambda", 1),
+        num(input, "mean", 0),
+        num(input, "sd", 1),
+      ];
+      if (dist === "uniform" && b <= a) throw new Error("The uniform maximum must be greater than the minimum.");
+      if (dist === "exponential" && lambda <= 0) throw new Error("The rate λ must be greater than 0.");
+      if (dist !== "uniform" && dist !== "exponential" && sigma <= 0) {
+        throw new Error("The standard deviation must be greater than 0.");
+      }
       for (let i = 0; i < n; i++) {
-        if (dist === "uniform") samples.push(num(input, "a", 0) + Math.random() * (num(input, "b", 1) - num(input, "a", 0)));
+        if (dist === "uniform") samples.push(a + randUnit() * (b - a));
         else if (dist === "exponential") {
-          const lambda = num(input, "lambda", 1);
-          samples.push(-Math.log(1 - Math.random()) / lambda);
+          samples.push(-Math.log(randUnit()) / lambda);
         } else {
           // Box-Muller
-          const u1 = Math.random();
-          const u2 = Math.random();
+          const u1 = randUnit();
+          const u2 = randUnit();
           const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-          samples.push(num(input, "mean", 0) + num(input, "sd", 1) * z);
+          samples.push(mu + sigma * z);
         }
       }
-      const thr = Number(input.threshold);
+      const thr = input.threshold?.trim() ? Number(input.threshold) : NaN;
       const m = mean(samples);
       const s = stdev(samples, true);
       const fields: CalcResult["fields"] = [
         { label: "Draws", value: n },
         { label: "Mean", value: fmt(m) },
         { label: "SD", value: fmt(s) },
-        { label: "Min", value: fmt(Math.min(...samples)) },
-        { label: "Max", value: fmt(Math.max(...samples)) },
+        { label: "Min", value: fmt(samples.reduce((x, y) => Math.min(x, y))) },
+        { label: "Max", value: fmt(samples.reduce((x, y) => Math.max(x, y))) },
       ];
       if (Number.isFinite(thr)) {
         const prob = samples.filter((v) => v > thr).length / n;
@@ -663,6 +663,8 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const m = mean(data);
       const se = stdev(data, true) / Math.sqrt(data.length);
       const df = data.length - 1;
+      if (high <= low) throw new Error("The upper equivalence bound must be greater than the lower bound.");
+      if (se === 0) throw new Error("All differences are identical, so there is no variation to test.");
       const t1 = (m - low) / se; // H0: m <= low
       const t2 = (high - m) / se; // H0: m >= high
       const p1 = 1 - jStat.studentt.cdf(t1, df);
@@ -716,14 +718,17 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const k = Math.min(7, Math.max(3, Math.floor(num(input, "k", 3))));
       // Approximate BB run formula: 2k(k-1) + center
       const centers = Math.max(1, Math.floor(num(input, "centers", 3)));
-      const runs = 2 * k * (k - 1) + centers;
+      // 2k(k−1) edge points up to 5 factors; the published 6- and 7-factor designs use fewer.
+      const base = k === 6 ? 48 : k === 7 ? 56 : 2 * k * (k - 1);
+      const runs = base + centers;
       return ok(
         [
           { label: "Factors", value: k },
           { label: "Center points", value: centers },
-          { label: "Approx runs", value: runs },
+          { label: "Edge points", value: base },
+          { label: "Total runs", value: runs },
         ],
-        [{ title: "Box–Behnken", detail: "Response-surface design size ≈ 2k(k−1)+n_c" }],
+        [{ title: "Box–Behnken", detail: "Edge points + center points; edge points = 2k(k−1) for k ≤ 5, 48 for k = 6, 56 for k = 7" }],
       );
     }
 
@@ -747,52 +752,14 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "vif": {
       // columns = predictors; compute VIF from correlations / R^2 of each vs others (pairwise approx for 2, full for more via OLS R2)
-      const m = parseMatrix(input.data ?? "");
+      const m = parseTable(input.data ?? "");
       if (m.length < 5 || m[0].length < 2) throw new Error("Paste predictor matrix (rows=obs, cols=predictors).");
-      const n = m.length;
       const p = m[0].length;
       const cols = Array.from({ length: p }, (_, j) => m.map((r) => r[j]));
-      const vifs: number[] = [];
-      for (let j = 0; j < p; j++) {
-        const y = cols[j];
-        const others = cols.filter((_, idx) => idx !== j);
-        // multiple R^2 via successive projection (Gram on others)
-        // For simplicity use correlation with best linear combo via normal eq if p-1 predictors
-        const X = y.map((_, i) => [1, ...others.map((c) => c[i])]);
-        const q = others.length + 1;
-        const xtx = Array.from({ length: q }, () => Array(q).fill(0));
-        const xty = Array(q).fill(0);
-        for (let i = 0; i < n; i++) {
-          for (let a = 0; a < q; a++) {
-            xty[a] += X[i][a] * y[i];
-            for (let b = 0; b < q; b++) xtx[a][b] += X[i][a] * X[i][b];
-          }
-        }
-        const A = xtx.map((row, i) => [...row, xty[i]]);
-        for (let col = 0; col < q; col++) {
-          let piv = col;
-          for (let r = col + 1; r < q; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
-          [A[col], A[piv]] = [A[piv], A[col]];
-          const div = A[col][col] || 1e-12;
-          for (let j2 = col; j2 <= q; j2++) A[col][j2] /= div;
-          for (let r = 0; r < q; r++) {
-            if (r === col) continue;
-            const f = A[r][col];
-            for (let j2 = col; j2 <= q; j2++) A[r][j2] -= f * A[col][j2];
-          }
-        }
-        const beta = A.map((r) => r[q]);
-        let ssTot = 0;
-        let ssRes = 0;
-        const my = mean(y);
-        for (let i = 0; i < n; i++) {
-          const pred = beta.reduce((s, b, idx) => s + b * X[i][idx], 0);
-          ssTot += (y[i] - my) ** 2;
-          ssRes += (y[i] - pred) ** 2;
-        }
-        const r2 = 1 - ssRes / (ssTot || 1);
-        vifs.push(1 / Math.max(1e-12, 1 - r2));
-      }
+      const vifs = cols.map((y, j) => {
+        const { r2 } = multipleLinearRegression(m.map((r) => r.filter((_, idx) => idx !== j)), y);
+        return 1 / (1 - r2);
+      });
       return ok(
         vifs.map((v, i) => ({ label: `VIF x${i + 1}`, value: fmt(v) })),
         [{ title: "Variance inflation factors", detail: "VIF_j = 1/(1−R²_j)" }],
@@ -801,7 +768,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
 
     case "matrix-ops": {
       const op = input.op ?? "det";
-      const a = parseMatrix(input.a ?? input.data ?? "");
+      const a = parseTable(input.a ?? input.data ?? "");
       if (!a.length) throw new Error("Paste matrix A.");
       if (op === "transpose") {
         const t = a[0].map((_, j) => a.map((r) => r[j]));
@@ -811,7 +778,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
         );
       }
       if (op === "add") {
-        const b = parseMatrix(input.b ?? "");
+        const b = parseTable(input.b ?? "");
         if (b.length !== a.length || b[0].length !== a[0].length) throw new Error("A and B must match.");
         const s = a.map((r, i) => r.map((v, j) => v + b[i][j]));
         return ok(
@@ -820,7 +787,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
         );
       }
       if (op === "mul") {
-        const b = parseMatrix(input.b ?? "");
+        const b = parseTable(input.b ?? "");
         if (a[0].length !== b.length) throw new Error("Inner dimensions must agree.");
         const out = a.map((row) =>
           b[0].map((_, j) => row.reduce((s, aik, k) => s + aik * b[k][j], 0)),
@@ -830,27 +797,26 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           [{ title: "Matrix multiply", detail: `${a.length}×${a[0].length} · ${b.length}×${b[0].length}` }],
         );
       }
-      // determinant 2x2 / 3x3
       if (a.length !== a[0].length) throw new Error("Determinant needs a square matrix.");
-      const det2 = (m: number[][]) => m[0][0] * m[1][1] - m[0][1] * m[1][0];
-      let det: number;
-      if (a.length === 1) det = a[0][0];
-      else if (a.length === 2) det = det2(a);
-      else if (a.length === 3) {
-        det =
-          a[0][0] * det2([
-            [a[1][1], a[1][2]],
-            [a[2][1], a[2][2]],
-          ]) -
-          a[0][1] * det2([
-            [a[1][0], a[1][2]],
-            [a[2][0], a[2][2]],
-          ]) +
-          a[0][2] * det2([
-            [a[1][0], a[1][1]],
-            [a[2][0], a[2][1]],
-          ]);
-      } else throw new Error("Determinant supported up to 3×3 in this calculator.");
+      // Gaussian elimination with partial pivoting
+      const M = a.map((r) => [...r]);
+      let det = 1;
+      for (let c = 0; c < M.length; c++) {
+        let piv = c;
+        for (let r = c + 1; r < M.length; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+        if (piv !== c) {
+          [M[c], M[piv]] = [M[piv], M[c]];
+          det = -det;
+        }
+        det *= M[c][c];
+        if (det === 0) break;
+        for (let r = c + 1; r < M.length; r++) {
+          const f = M[r][c] / M[c][c];
+          for (let j = c; j < M.length; j++) M[r][j] -= f * M[c][j];
+        }
+      }
+      // Whole-number input has a whole-number determinant: remove rounding residue.
+      if (a.flat().every(Number.isInteger) && Math.abs(det) < 1e12) det = Math.round(det) || 0;
       return ok([{ label: "det(A)", value: fmt(det) }], [{ title: "Determinant", detail: `${a.length}×${a.length}` }]);
     }
 
@@ -859,6 +825,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
       const moe = num(input, "moe", 0.05);
       const p = num(input, "p", 0.5);
       const conf = num(input, "level", 0.95);
+      if (!(N >= 1) || !(moe > 0)) throw new Error("Population size and margin of error must be positive.");
       const z = jStat.normal.inv(1 - (1 - conf) / 2, 0, 1);
       const n0 = (z * z * p * (1 - p)) / (moe * moe);
       const fpc = n0 / (1 + (n0 - 1) / N);
@@ -905,7 +872,7 @@ export function runSoupAdvStats(engine: string, input: Input): CalcResult | null
           { label: "95% CI", value: `[${fmt(b1 - tcrit * se)}, ${fmt(b1 + tcrit * se)}]` },
         ],
         [{ title: "Slope test / CI", detail: "H0: β1 = 0" }],
-        apaTest({ test: "Regression slope", statistic: "t", value: t, df: n - 2, p }),
+        apaTest({ test: "Regression slope", statistic: "t", value: t, df: n - 2, p, alpha: num(input, "alpha", 0.05) }),
       );
     }
 

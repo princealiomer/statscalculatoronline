@@ -1,3 +1,4 @@
+import { UNIT_NAMES } from "@/lib/calculators/fieldsExtra";
 import { fmt, type CalcResult } from "@/lib/stats/format";
 
 type Input = Record<string, string>;
@@ -23,6 +24,7 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       else if (from === "K") c = value - 273.15;
       else if (from === "R") c = ((value - 491.67) * 5) / 9;
       else throw new Error("Use from = C, F, K, or R.");
+      if (c < -273.15 - 1e-9) throw new Error("That is below absolute zero (−273.15 °C), so it is not a possible temperature.");
       return ok(
         [
           { label: "Celsius", value: fmt(c) },
@@ -50,8 +52,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toMeters)) throw new Error("Supported: m, km, cm, mm, mi, yd, ft, in");
       const meters = value * toMeters[from];
       return ok(
-        Object.entries(toMeters).map(([u, f]) => ({ label: u, value: fmt(meters / f) })),
-        [{ title: "Length", detail: `${fmt(value)} ${from} → SI meters pivot` }],
+        Object.entries(toMeters).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(meters / f) })),
+        [{ title: "Length", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}, converted through meters` }],
       );
     }
 
@@ -69,8 +71,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toKg)) throw new Error("Supported: kg, g, mg, lb, oz, ton");
       const kg = value * toKg[from];
       return ok(
-        Object.entries(toKg).map(([u, f]) => ({ label: u, value: fmt(kg / f) })),
-        [{ title: "Weight/mass", detail: `${fmt(value)} ${from}` }],
+        Object.entries(toKg).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(kg / f) })),
+        [{ title: "Weight/mass", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}` }],
       );
     }
 
@@ -89,8 +91,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toM2)) throw new Error("Supported: m2, km2, cm2, ft2, in2, acre, ha");
       const m2 = value * toM2[from];
       return ok(
-        Object.entries(toM2).map(([u, f]) => ({ label: u, value: fmt(m2 / f) })),
-        [{ title: "Area", detail: `${fmt(value)} ${from}` }],
+        Object.entries(toM2).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(m2 / f) })),
+        [{ title: "Area", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}` }],
       );
     }
 
@@ -110,8 +112,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toL)) throw new Error("Supported: l, ml, m3, gal, qt, pt, cup, ft3");
       const liters = value * toL[from];
       return ok(
-        Object.entries(toL).map(([u, f]) => ({ label: u, value: fmt(liters / f) })),
-        [{ title: "Volume", detail: `${fmt(value)} ${from}` }],
+        Object.entries(toL).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(liters / f) })),
+        [{ title: "Volume", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}` }],
       );
     }
 
@@ -128,8 +130,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toMs)) throw new Error("Supported: ms, kmh, mph, knot, fts");
       const ms = value * toMs[from];
       return ok(
-        Object.entries(toMs).map(([u, f]) => ({ label: u, value: fmt(ms / f) })),
-        [{ title: "Speed", detail: `${fmt(value)} ${from}` }],
+        Object.entries(toMs).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(ms / f) })),
+        [{ title: "Speed", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}` }],
       );
     }
 
@@ -146,8 +148,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       if (!(from in toSec)) throw new Error("Supported: s, min, h, d, wk");
       const sec = value * toSec[from];
       return ok(
-        Object.entries(toSec).map(([u, f]) => ({ label: u, value: fmt(sec / f) })),
-        [{ title: "Time units", detail: `${fmt(value)} ${from}` }],
+        Object.entries(toSec).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(sec / f) })),
+        [{ title: "Time units", detail: `${fmt(value)} × ${UNIT_NAMES[from] ?? from}` }],
       );
     }
 
@@ -182,7 +184,7 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
       }
       const bytes = value * toBytes[from];
       return ok(
-        Object.entries(toBytes).map(([u, f]) => ({ label: u, value: fmt(bytes / f) })),
+        Object.entries(toBytes).map(([u, f]) => ({ label: UNIT_NAMES[u] ?? u, value: fmt(bytes / f) })),
         [
           {
             title: "Computer storage (IEC binary)",
@@ -290,8 +292,8 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
     case "roman-numeral": {
       const mode = input.mode ?? "to-roman";
       if (mode === "to-roman") {
-        let n = Math.floor(num(input, "value", 2026));
-        if (n < 1 || n > 3999) throw new Error("Enter an integer from 1 to 3999.");
+        let n = num(input, "value", 2026);
+        if (!Number.isInteger(n) || n < 1 || n > 3999) throw new Error("Enter an integer from 1 to 3999.");
         const map: [number, string][] = [
           [1000, "M"],
           [900, "CM"],
@@ -328,6 +330,9 @@ export function runSoupConvert(engine: string, input: Input): CalcResult | null 
         const next = vals[roman[i + 1]] ?? 0;
         if (!cur) throw new Error(`Invalid Roman digit: ${roman[i]}`);
         total += cur < next ? -cur : cur;
+      }
+      if (!/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(roman)) {
+        throw new Error(`“${roman}” is not a standard Roman numeral (for example, 4 is IV, not IIII).`);
       }
       return ok(
         [{ label: "Integer", value: total }],

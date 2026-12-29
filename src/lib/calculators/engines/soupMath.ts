@@ -1,4 +1,4 @@
-import { fmt, type CalcResult } from "@/lib/stats/format";
+import { fmt, fmtPoly, type CalcResult } from "@/lib/stats/format";
 
 type Input = Record<string, string>;
 
@@ -6,29 +6,48 @@ function ok(fields: CalcResult["fields"], steps: CalcResult["steps"]): CalcResul
   return { fields, steps };
 }
 
-function factorial(n: number): number {
-  if (!Number.isInteger(n) || n < 0) throw new Error("Factorial requires a non-negative integer.");
-  if (n > 170) throw new Error("n too large for factorial (max 170).");
-  let r = 1;
-  for (let i = 2; i <= n; i++) r *= i;
+/** Exact integer product of from…to; BigInt keeps every digit beyond 2^53. */
+function product(from: number, to: number): bigint {
+  let r = BigInt(1);
+  for (let i = from; i <= to; i++) r *= BigInt(i);
   return r;
 }
 
-function combinations(n: number, r: number): number {
-  if (![n, r].every((v) => Number.isInteger(v) && v >= 0)) throw new Error("n and r must be non-negative integers.");
-  if (r > n) return 0;
-  r = Math.min(r, n - r);
-  let c = 1;
-  for (let i = 1; i <= r; i++) c = (c * (n - r + i)) / i;
-  return Math.round(c);
+const MAX_N = 1000;
+
+function factorial(n: number): bigint {
+  if (!Number.isInteger(n) || n < 0) throw new Error("Factorial requires a non-negative integer.");
+  if (n > MAX_N) throw new Error(`Enter n up to ${MAX_N}.`);
+  return product(2, n);
 }
 
-function permutations(n: number, r: number): number {
+function checkCounts(n: number, r: number) {
   if (![n, r].every((v) => Number.isInteger(v) && v >= 0)) throw new Error("n and r must be non-negative integers.");
-  if (r > n) return 0;
-  let p = 1;
-  for (let i = 0; i < r; i++) p *= n - i;
-  return p;
+}
+
+function combinations(n: number, r: number): bigint {
+  checkCounts(n, r);
+  if (r > n) return BigInt(0);
+  const k = Math.min(r, n - r);
+  if (k > MAX_N) throw new Error(`Enter values where r or n − r is at most ${MAX_N}.`);
+  return product(n - k + 1, n) / product(2, k);
+}
+
+function permutations(n: number, r: number): bigint {
+  checkCounts(n, r);
+  if (r > n) return BigInt(0);
+  if (r > MAX_N) throw new Error(`Enter r up to ${MAX_N}.`);
+  return product(n - r + 1, n);
+}
+
+/** Extra rows for results too long to read at a glance. */
+function sizeRows(v: bigint): CalcResult["fields"] {
+  const s = String(v);
+  if (s.length <= 15) return [];
+  return [
+    { label: "Scientific", value: `${s[0]}.${s.slice(1, 7)} × 10^${s.length - 1}` },
+    { label: "Digits", value: s.length },
+  ];
 }
 
 function gcd(a: number, b: number): number {
@@ -184,14 +203,12 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
     case "percent-to-fraction": {
       const p = Number(input.value);
       if (!Number.isFinite(p)) throw new Error("Enter a percent.");
-      // p/100 = p / 100
-      const num = Math.round(p * 1000);
-      const den = 100000;
-      const s = simplifyFraction(num, den);
+      const places = Math.min(10, (String(p).split(".")[1] ?? "").length);
+      const s = simplifyFraction(Math.round(p * 10 ** places), 10 ** (places + 2));
       return ok(
         [
           { label: "Percent", value: `${fmt(p)}%` },
-          { label: "Fraction", value: `${s.num}/${s.den}` },
+          { label: "Fraction", value: s.den === 1 ? `${s.num}` : `${s.num}/${s.den}` },
           { label: "Decimal", value: fmt(p / 100) },
         ],
         [{ title: "Percent to fraction", detail: `${fmt(p)}/100 simplified` }],
@@ -219,7 +236,8 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       return ok(
         [
           { label: "n", value: n },
-          { label: "n!", value: f },
+          { label: "n!", value: String(f) },
+          ...sizeRows(f),
         ],
         [{ title: "Factorial", detail: `${n}! = ${f}` }],
       );
@@ -233,7 +251,8 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
         [
           { label: "n", value: n },
           { label: "r", value: r },
-          { label: "C(n, r)", value: c },
+          { label: "C(n, r)", value: String(c) },
+          ...sizeRows(c),
         ],
         [{ title: "Combinations", detail: `n! / (r!(n−r)!) = ${c}` }],
       );
@@ -247,7 +266,8 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
         [
           { label: "n", value: n },
           { label: "r", value: r },
-          { label: "C with replacement", value: c },
+          { label: "C with replacement", value: String(c) },
+          ...sizeRows(c),
         ],
         [{ title: "Combinations with replacement", detail: `C(n+r−1, r) = ${c}` }],
       );
@@ -261,7 +281,8 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
         [
           { label: "n", value: n },
           { label: "r", value: r },
-          { label: "P(n, r)", value: p },
+          { label: "P(n, r)", value: String(p) },
+          ...sizeRows(p),
         ],
         [{ title: "Permutations", detail: `n! / (n−r)! = ${p}` }],
       );
@@ -271,13 +292,14 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       const n = Number(input.n);
       const r = Number(input.r);
       if (![n, r].every((v) => Number.isInteger(v) && v >= 0)) throw new Error("n and r must be non-negative integers.");
-      if (r > 20) throw new Error("r too large.");
-      const p = n ** r;
+      if (r > MAX_N) throw new Error(`Enter r up to ${MAX_N}.`);
+      const p = BigInt(n) ** BigInt(r);
       return ok(
         [
           { label: "n", value: n },
           { label: "r", value: r },
-          { label: "P with replacement", value: p },
+          { label: "P with replacement", value: String(p) },
+          ...sizeRows(p),
         ],
         [{ title: "Permutations with replacement", detail: `n^r = ${p}` }],
       );
@@ -290,24 +312,26 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       return ok(
         [
           { label: "n", value: n },
-          { label: "Circular permutations", value: p },
+          { label: "Circular permutations", value: String(p) },
+          ...sizeRows(p),
         ],
         [{ title: "Circular permutations", detail: `(n−1)! = ${p}` }],
       );
     }
 
     case "fibonacci": {
-      const n = Math.min(100, Math.max(1, Math.floor(Number(input.n ?? 10))));
-      const seq: number[] = [];
+      const n = Number(input.n ?? 10);
+      if (!Number.isInteger(n) || n < 1 || n > 300) throw new Error("Enter a whole number of terms from 1 to 300.");
+      const seq: bigint[] = [];
       for (let i = 0; i < n; i++) {
-        if (i < 2) seq.push(i);
+        if (i < 2) seq.push(BigInt(i));
         else seq.push(seq[i - 1] + seq[i - 2]);
       }
       return ok(
         [
           { label: "Terms", value: n },
           { label: "Sequence", value: seq.join(", ") },
-          { label: "Last term", value: seq[seq.length - 1] },
+          { label: "Last term", value: String(seq[seq.length - 1]) },
         ],
         [{ title: "Fibonacci", detail: `F0=0, F1=1, Fn=Fn−1+Fn−2` }],
       );
@@ -317,7 +341,7 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       const rows = Math.min(20, Math.max(1, Math.floor(Number(input.rows ?? 5))));
       const triangle: string[] = [];
       for (let n = 0; n < rows; n++) {
-        const row: number[] = [];
+        const row: bigint[] = [];
         for (let k = 0; k <= n; k++) row.push(combinations(n, k));
         triangle.push(row.join(" "));
       }
@@ -409,7 +433,9 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       const x = Number(input.x);
       const n = Number(input.n ?? 2);
       if (!Number.isFinite(x) || !Number.isFinite(n) || n === 0) throw new Error("Enter x and non-zero n.");
-      if (x < 0 && n % 2 === 0) throw new Error("Even root of a negative number is not real.");
+      if (x < 0 && Math.abs(n % 2) !== 1) {
+        throw new Error("A negative number only has a real nth root when n is an odd whole number.");
+      }
       const root = Math.sign(x) * Math.abs(x) ** (1 / n);
       return ok(
         [
@@ -426,6 +452,8 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       const exp = Number(input.exp);
       if (![base, exp].every(Number.isFinite)) throw new Error("Enter base and exponent.");
       const value = base ** exp;
+      if (Number.isNaN(value)) throw new Error("A negative base with a fractional exponent has no real result.");
+      if (!Number.isFinite(value)) throw new Error("The result is undefined or too large to display.");
       return ok(
         [
           { label: "Base", value: fmt(base) },
@@ -443,7 +471,7 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
       if (![a, b, c].every(Number.isFinite) || a === 0) throw new Error("Enter a≠0, b, and c.");
       const disc = b * b - 4 * a * c;
       const fields: CalcResult["fields"] = [
-        { label: "Equation", value: `${fmt(a)}x² + ${fmt(b)}x + ${fmt(c)} = 0` },
+        { label: "Equation", value: `${fmtPoly([[a, "x²"], [b, "x"], [c, ""]])} = 0` },
         { label: "Discriminant", value: fmt(disc) },
       ];
       if (disc > 0) {
@@ -454,7 +482,7 @@ export function runSoupMath(engine: string, input: Input): CalcResult | null {
         fields.push({ label: "Root", value: fmt(-b / (2 * a)) });
       } else {
         const real = -b / (2 * a);
-        const imag = Math.sqrt(-disc) / (2 * a);
+        const imag = Math.sqrt(-disc) / Math.abs(2 * a);
         fields.push(
           { label: "Root 1", value: `${fmt(real)} + ${fmt(imag)}i` },
           { label: "Root 2", value: `${fmt(real)} − ${fmt(imag)}i` },

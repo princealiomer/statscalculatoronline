@@ -1,4 +1,4 @@
-import { fmt, type CalcResult } from "@/lib/stats/format";
+import { fmt, fmtPoly, type CalcResult } from "@/lib/stats/format";
 
 type Input = Record<string, string>;
 
@@ -19,21 +19,115 @@ function gcd(a: number, b: number): number {
   return a || 1;
 }
 
-function lcm(a: number, b: number): number {
-  return Math.abs(Math.trunc(a) * Math.trunc(b)) / gcd(a, b);
+function gcdBig(a: bigint, b: bigint): bigint {
+  while (b) [a, b] = [b, a % b];
+  return a;
+}
+
+/** Decimal places in a number as typed (0.125 → 3; 1e-7 → 7). */
+function decimals(x: number): number {
+  const [m, e] = String(x).split("e");
+  return Math.max(0, (m.split(".")[1] ?? "").length - Number(e ?? 0));
+}
+
+/** Scale a pair so both are whole numbers: 1.5 : 2 → 15 : 20. */
+function toWhole(a: number, b: number): [number, number] {
+  const f = 10 ** Math.max(decimals(a), decimals(b));
+  const out: [number, number] = [Math.round(a * f), Math.round(b * f)];
+  if (!out.every(Number.isSafeInteger)) throw new Error("These values have too many digits to simplify exactly.");
+  return out;
+}
+
+const fracText = (n: number, d: number) => (d === 1 ? `${n}` : `${n}/${d}`);
+
+function mixedText(n: number, d: number): string {
+  const whole = Math.floor(Math.abs(n) / d);
+  const rem = Math.abs(n) % d;
+  const sign = n < 0 ? "-" : "";
+  if (rem === 0) return `${sign}${whole}`;
+  return whole === 0 ? `${sign}${rem}/${d}` : `${sign}${whole} ${rem}/${d}`;
+}
+
+/** Closest fraction with denominator ≤ maxDen (continued fractions with semiconvergents). */
+function bestFraction(x: number, maxDen: number): { n: number; d: number } {
+  let [n0, d0, n1, d1] = [0, 1, 1, 0];
+  let v = Math.abs(x);
+  for (let i = 0; i < 64; i++) {
+    const a = Math.floor(v);
+    const d2 = a * d1 + d0;
+    if (d2 > maxDen) {
+      const k = Math.floor((maxDen - d0) / d1);
+      const semi = { n: k * n1 + n0, d: k * d1 + d0 };
+      const err = (f: { n: number; d: number }) => Math.abs(f.n / f.d - Math.abs(x));
+      const conv = { n: n1, d: d1 };
+      const best = err(semi) < err(conv) ? semi : conv;
+      return { n: Math.sign(x) * best.n, d: best.d };
+    }
+    [n0, d0, n1, d1] = [n1, d1, a * n1 + n0, d2];
+    const frac = v - a;
+    if (frac < 1e-12) break;
+    v = 1 / frac;
+  }
+  return { n: Math.sign(x) * n1, d: d1 };
+}
+
+/** Shift the decimal point without binary rounding error (1.005 → 100.5). */
+function shift(x: number, places: number): number {
+  const [m, e] = String(x).split("e");
+  return Number(`${m}e${Number(e ?? 0) + places}`);
+}
+
+/** Real roots of ax³+bx²+cx+d (Cardano / trigonometric form, polished by Newton). */
+function cubicRealRoots(a: number, b: number, c: number, d: number): number[] {
+  const [B, C, D] = [b / a, c / a, d / a];
+  const p = C - (B * B) / 3;
+  const q = (2 * B ** 3) / 27 - (B * C) / 3 + D;
+  const disc = (q * q) / 4 + p ** 3 / 27;
+  const scale = Math.max(1e-300, (q * q) / 4, Math.abs(p ** 3 / 27));
+  let ts: number[];
+  if (disc > 1e-12 * scale) {
+    const s = Math.sqrt(disc);
+    ts = [Math.cbrt(-q / 2 + s) + Math.cbrt(-q / 2 - s)];
+  } else if (disc >= -1e-12 * scale) {
+    const u = Math.cbrt(-q / 2);
+    ts = [2 * u, -u, -u];
+  } else {
+    const r = 2 * Math.sqrt(-p / 3);
+    const theta = Math.acos(Math.max(-1, Math.min(1, (3 * q) / (p * r)))) / 3;
+    ts = [0, 1, 2].map((k) => r * Math.cos(theta - (2 * Math.PI * k) / 3));
+  }
+  return ts
+    .map((t) => {
+      let x = t - B / 3;
+      for (let i = 0; i < 3; i++) {
+        const df = (3 * x + 2 * B) * x + C;
+        const step = (((x + B) * x + C) * x + D) / df;
+        if (!Number.isFinite(step) || Math.abs(step) > 1e-3 * (1 + Math.abs(x))) break;
+        x -= step;
+      }
+      return Math.abs(x) < 1e-12 ? 0 : x;
+    })
+    .toSorted((x, y) => x - y);
 }
 
 function simplify(n: number, d: number) {
   if (d === 0) throw new Error("Denominator cannot be 0.");
-  const sign = n * d < 0 ? -1 : 1;
-  n = Math.abs(Math.round(n));
-  d = Math.abs(Math.round(d));
+  [n, d] = toWhole(n, d);
+  if (d < 0) [n, d] = [-n, -d];
   const g = gcd(n, d);
-  return { n: (sign * n) / g, d: d / g };
+  return { n: n / g || 0, d: d / g };
 }
 
 function parseFrac(input: Input, nKey: string, dKey: string, nd = 1, dd = 2) {
-  return { n: num(input, nKey, nd), d: num(input, dKey, dd) };
+  const [n, d] = toWhole(num(input, nKey, nd), num(input, dKey, dd));
+  if (d === 0) throw new Error("Denominator cannot be 0.");
+  return d < 0 ? { n: -n, d: -d } : { n, d };
+}
+
+function wholeNumber(v: number): number {
+  if (!Number.isInteger(v)) throw new Error("Enter a whole number.");
+  if (!Number.isSafeInteger(v)) throw new Error("Enter a number with at most 15 digits.");
+  return v;
 }
 
 function isPrime(n: number) {
@@ -115,17 +209,17 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
         op === "add" ? "+" : op === "sub" ? "−" : op === "mul" ? "×" : op === "div" ? "÷" : "avg";
       return ok(
         [
-          { label: "Result", value: `${s.n}/${s.d}` },
+          { label: "Result", value: fracText(s.n, s.d) },
           { label: "Decimal", value: fmt(s.n / s.d) },
-          { label: "Mixed", value: `${Math.trunc(s.n / s.d)} ${Math.abs(s.n % s.d)}/${s.d}` },
+          { label: "Mixed", value: mixedText(s.n, s.d) },
         ],
         [
           {
             title: op === "average" ? "Average of fractions" : "Fraction arithmetic",
             detail:
               op === "average"
-                ? `((${a.n}/${a.d}) + (${b.n}/${b.d})) / 2 = ${s.n}/${s.d}`
-                : `${a.n}/${a.d} ${opLabel} ${b.n}/${b.d} = ${s.n}/${s.d}`,
+                ? `((${a.n}/${a.d}) + (${b.n}/${b.d})) / 2 = ${fracText(s.n, s.d)}`
+                : `${a.n}/${a.d} ${opLabel} ${b.n}/${b.d} = ${fracText(s.n, s.d)}`,
           },
         ],
       );
@@ -135,7 +229,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const s = simplify(num(input, "n", 8), num(input, "d", 12));
       return ok(
         [
-          { label: "Simplified", value: `${s.n}/${s.d}` },
+          { label: "Simplified", value: fracText(s.n, s.d) },
           { label: "Decimal", value: fmt(s.n / s.d) },
         ],
         [{ title: "Simplify", detail: `Divide by GCD` }],
@@ -162,7 +256,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const s = simplify(num(input, "n", 3), num(input, "d", 4));
       return ok(
         [
-          { label: "Fraction", value: `${s.n}/${s.d}` },
+          { label: "Fraction", value: fracText(s.n, s.d) },
           { label: "Decimal", value: fmt(s.n / s.d) },
           { label: "Percent", value: `${fmt((s.n / s.d) * 100)}%` },
         ],
@@ -173,22 +267,39 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     case "dec-to-frac": {
       const x = num(input, "value", 0.75);
       const precision = Math.max(1, Math.floor(num(input, "precision", 10000)));
-      const n = Math.round(x * precision);
-      const s = simplify(n, precision);
+      const s = simplify(x, 1);
+      const exact = s.d <= precision;
+      const best = exact ? s : bestFraction(x, precision);
+      // 0.3333 is usually meant as 1/3, so also offer a small-denominator reading.
+      const simple = bestFraction(x, Math.min(100, precision));
+      const places = decimals(x);
+      const showSimple = simple.d < best.d && places >= 3 && Math.abs(simple.n / simple.d - x) <= 10 ** -places;
       return ok(
         [
-          { label: "Decimal", value: fmt(x) },
-          { label: "Fraction", value: `${s.n}/${s.d}` },
+          { label: "Decimal", value: String(x) },
+          { label: "Fraction", value: fracText(best.n, best.d) },
+          { label: "Mixed", value: mixedText(best.n, best.d) },
+          ...(showSimple ? [{ label: "If the decimal repeats", value: `≈ ${fracText(simple.n, simple.d)}` }] : []),
         ],
-        [{ title: "Decimal → fraction", detail: `Approximate with denominator ≤ ${precision}` }],
+        [
+          {
+            title: "Decimal → fraction",
+            detail: exact
+              ? `Write over a power of 10, then divide by the GCF: ${x} = ${fracText(s.n, s.d)}`
+              : `Closest fraction with denominator ≤ ${precision}`,
+          },
+        ],
       );
     }
 
     case "mixed-to-improper": {
-      const whole = Math.trunc(num(input, "whole", 2));
+      const whole = num(input, "whole", 2);
       const n = num(input, "n", 1);
       const d = num(input, "d", 3);
-      const improper = whole * d + (whole < 0 ? -Math.abs(n) : Math.abs(n));
+      if (![whole, n, d].every(Number.isInteger) || n < 0 || d <= 0) {
+        throw new Error("Enter whole numbers, with the sign on the whole part only.");
+      }
+      const improper = whole * d + (whole < 0 ? -n : n);
       const s = simplify(improper, d);
       return ok(
         [
@@ -200,16 +311,11 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "improper-to-mixed": {
-      const n = Math.trunc(num(input, "n", 7));
-      const d = Math.trunc(num(input, "d", 3));
-      if (d === 0) throw new Error("Denominator cannot be 0.");
-      const whole = Math.trunc(n / d);
-      const rem = Math.abs(n % d);
-      const s = simplify(rem, d);
+      const s = simplify(num(input, "n", 7), num(input, "d", 3));
       return ok(
         [
-          { label: "Mixed", value: rem === 0 ? `${whole}` : `${whole} ${s.n}/${s.d}` },
-          { label: "Decimal", value: fmt(n / d) },
+          { label: "Mixed", value: mixedText(s.n, s.d) },
+          { label: "Decimal", value: fmt(s.n / s.d) },
         ],
         [{ title: "Improper → mixed", detail: "Divide numerator by denominator" }],
       );
@@ -237,7 +343,10 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
         .map(Number)
         .filter((v) => Number.isFinite(v) && Number.isInteger(v));
       if (nums.length < 2) throw new Error("Enter at least two integers.");
-      const L = nums.reduce((a, b) => lcm(a, b));
+      if (nums.some((v) => v === 0)) throw new Error("Enter non-zero integers.");
+      const L = String(
+        nums.map((v) => BigInt(Math.abs(v))).reduce((a, b) => (a / gcdBig(a, b)) * b),
+      );
       return ok(
         [
           { label: "Numbers", value: nums.join(", ") },
@@ -248,7 +357,8 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "factors": {
-      const n = Math.trunc(num(input, "n", 36));
+      const n = wholeNumber(num(input, "n", 36));
+      if (n === 0) throw new Error("Every integer divides 0. Enter a non-zero whole number.");
       const f = factorsOf(n);
       return ok(
         [
@@ -261,7 +371,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "prime-factors": {
-      const n = Math.trunc(num(input, "n", 84));
+      const n = wholeNumber(num(input, "n", 84));
       if (n < 2) throw new Error("Enter an integer ≥ 2.");
       const pf = primeFactors(n);
       return ok(
@@ -275,11 +385,14 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "prime-check": {
-      const n = Math.trunc(num(input, "n", 97));
+      const n = wholeNumber(num(input, "n", 97));
+      const pf = n > 1 && !isPrime(n) ? primeFactors(n) : [];
       return ok(
         [
           { label: "n", value: n },
           { label: "Prime?", value: isPrime(n) ? "Yes" : "No" },
+          ...(pf.length ? [{ label: "Prime factors", value: pf.join(" × ") }] : []),
+          ...(n < 2 ? [{ label: "Why", value: "Primes are whole numbers greater than 1" }] : []),
         ],
         [{ title: "Primality", detail: "Trial division up to √n" }],
       );
@@ -302,14 +415,21 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     case "ratio-simplify": {
       const a = num(input, "a", 8);
       const b = num(input, "b", 12);
-      const g = gcd(a, b);
+      if (a === 0 && b === 0) throw new Error("Both parts of the ratio are 0.");
+      const [wa, wb] = toWhole(a, b);
+      const g = gcd(wa, wb);
       return ok(
         [
           { label: "Original", value: `${fmt(a)} : ${fmt(b)}` },
-          { label: "Simplified", value: `${fmt(a / g)} : ${fmt(b / g)}` },
-          { label: "As fraction", value: `${fmt(a / g)}/${fmt(b / g)}` },
+          { label: "Simplified", value: `${wa / g} : ${wb / g}` },
+          { label: "As fraction", value: `${wa / g}/${wb / g}` },
         ],
-        [{ title: "Simplify ratio", detail: `Divide both parts by GCD=${g}` }],
+        [
+          {
+            title: "Simplify ratio",
+            detail: `${wa === a && wb === b ? "" : `Clear decimals: ${wa} : ${wb}. `}Divide both parts by GCD=${g}`,
+          },
+        ],
       );
     }
 
@@ -328,12 +448,13 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
 
     case "sci-notation": {
       const x = num(input, "value", 12300);
-      const exp = Math.floor(Math.log10(Math.abs(x) || 1));
-      const coef = x / 10 ** exp;
+      const e = x.toExponential();
+      const [coef, expText] = e.split("e");
+      const exp = Number(expText);
       return ok(
         [
-          { label: "Scientific", value: `${fmt(coef)} × 10^${exp}` },
-          { label: "E notation", value: x.toExponential(4) },
+          { label: "Scientific", value: `${coef} × 10^${exp}` },
+          { label: "E notation", value: e },
         ],
         [{ title: "Scientific notation", detail: `a × 10^n with 1 ≤ |a| < 10` }],
       );
@@ -341,25 +462,21 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
 
     case "sig-figs": {
       const raw = String(input.value ?? "0.00340");
-      const cleaned = raw.trim();
-      if (!cleaned || Number.isNaN(Number(cleaned))) throw new Error("Enter a numeric value.");
-      let s = cleaned.replace(/^[+-]/, "");
-      let count: number;
-      if (s.includes("e") || s.includes("E")) {
-        s = Number(cleaned).toExponential();
-        count = s.replace(/^-?\d\.?|\.?e[+-]?\d+$/gi, "").replace(".", "").length + 1;
-      } else if (s.includes(".")) {
-        s = s.replace(/^0+/, "");
-        if (s.startsWith(".")) s = s.replace(/^\./, "0.");
-        const digits = s.replace(".", "").replace(/^0+/, "");
-        count = digits.length || 1;
-      } else {
-        count = s.replace(/0+$/, "").replace(/^0+/, "").length || 1;
-      }
+      const cleaned = raw.trim().replace(/,(?=\d{3})/g, "");
+      if (!cleaned || !Number.isFinite(Number(cleaned))) throw new Error("Enter a numeric value.");
+      const [mantissa] = cleaned.replace(/^[+-]/, "").split(/e/i);
+      const hasPoint = mantissa.includes(".");
+      const digits = mantissa.replace(".", "").replace(/^0+/, "");
+      const plainInteger = !hasPoint && !/e/i.test(cleaned);
+      const count = (plainInteger ? digits.replace(/0+$/, "") : digits).length || 1;
+      const ambiguous = plainInteger && /0$/.test(digits);
       return ok(
         [
           { label: "Value", value: cleaned },
           { label: "Significant figures", value: count },
+          ...(ambiguous
+            ? [{ label: "Note", value: `Trailing zeros without a decimal point are ambiguous (up to ${digits.length} if they were measured)` }]
+            : []),
         ],
         [{ title: "Sig figs", detail: "Standard significant-figure counting rules" }],
       );
@@ -381,23 +498,27 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
 
     case "rounding": {
       const x = num(input, "value", 3.14159);
-      const places = Math.max(0, Math.floor(num(input, "places", 2)));
-      const f = 10 ** places;
+      const places = num(input, "places", 2);
+      if (!Number.isInteger(places) || places < 0 || places > 12) {
+        throw new Error("Decimal places must be a whole number from 0 to 12.");
+      }
+      const show = (scaled: number) => (shift(scaled, -places) || 0).toFixed(places);
+      const s = shift(x, places);
       return ok(
         [
-          { label: "Half-up", value: fmt(Math.round(x * f) / f) },
-          { label: "Floor", value: fmt(Math.floor(x * f) / f) },
-          { label: "Ceil", value: fmt(Math.ceil(x * f) / f) },
-          { label: "Trunc", value: fmt(Math.trunc(x * f) / f) },
+          { label: "Half-up", value: show(Math.sign(s) * Math.round(Math.abs(s))) },
+          { label: "Floor", value: show(Math.floor(s)) },
+          { label: "Ceil", value: show(Math.ceil(s)) },
+          { label: "Trunc", value: show(Math.trunc(s)) },
         ],
         [{ title: "Rounding", detail: `${places} decimal place(s)` }],
       );
     }
 
     case "place-value": {
-      const x = Math.trunc(num(input, "value", 3456));
+      const x = wholeNumber(num(input, "value", 3456));
       const s = String(Math.abs(x));
-      const names = ["ones", "tens", "hundreds", "thousands", "ten thousands", "hundred thousands", "millions"];
+      const names = ["ones", "tens", "hundreds", "thousands", "ten thousands", "hundred thousands", "millions", "ten millions", "hundred millions", "billions"];
       const fields = [...s].toReversed().map((digit, i) => ({
         label: names[i] ?? `10^${i}`,
         value: digit,
@@ -406,7 +527,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "expanded-form": {
-      const x = Math.trunc(num(input, "value", 3456));
+      const x = wholeNumber(num(input, "value", 3456));
       const s = String(Math.abs(x));
       const parts: string[] = [];
       for (let i = 0; i < s.length; i++) {
@@ -414,7 +535,8 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
         if (!digit) continue;
         parts.push(String(digit * 10 ** (s.length - 1 - i)));
       }
-      const exp = (x < 0 ? "-" : "") + parts.join(" + ");
+      const joined = parts.join(" + ");
+      const exp = x < 0 ? (parts.length > 1 ? `-(${joined})` : `-${joined}`) : joined;
       return ok(
         [{ label: "Expanded form", value: exp || "0" }],
         [{ title: "Expanded form", detail: exp }],
@@ -438,7 +560,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "radical-simplify": {
-      const n = Math.trunc(num(input, "n", 72));
+      const n = wholeNumber(num(input, "n", 72));
       if (n < 0) throw new Error("Enter a non-negative integer for this simplifier.");
       let m = n;
       let outside = 1;
@@ -468,13 +590,13 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const C = b * d;
       return ok(
         [
-          { label: "Expanded", value: `${fmt(A)}x² + ${fmt(B)}x + ${fmt(C)}` },
+          { label: "Expanded", value: fmtPoly([[A, "x²"], [B, "x"], [C, ""]]) },
           { label: "First", value: fmt(a * c) },
           { label: "Outer", value: fmt(a * d) },
           { label: "Inner", value: fmt(b * c) },
           { label: "Last", value: fmt(b * d) },
         ],
-        [{ title: "FOIL", detail: `(${fmt(a)}x+${fmt(b)})(${fmt(c)}x+${fmt(d)})` }],
+        [{ title: "FOIL", detail: `(${fmtPoly([[a, "x"], [b, ""]])})(${fmtPoly([[c, "x"], [d, ""]])})` }],
       );
     }
 
@@ -484,7 +606,7 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       return ok(
         [
           { label: "a² − b²", value: fmt(a * a - b * b) },
-          { label: "Factored", value: `(${fmt(a)}−${fmt(b)})(${fmt(a)}+${fmt(b)})` },
+          { label: "Factored", value: `(${fmt(a)} − ${b < 0 ? `(${fmt(b)})` : fmt(b)})(${fmt(a)} + ${b < 0 ? `(${fmt(b)})` : fmt(b)}) = ${fmt(a - b)} × ${fmt(a + b)}` },
         ],
         [{ title: "Difference of squares", detail: `a² − b² = (a−b)(a+b)` }],
       );
@@ -495,12 +617,13 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const b = num(input, "b", -6);
       const c = num(input, "c", 5);
       if (a === 0) throw new Error("a cannot be 0.");
-      const h = b / (2 * a);
+      const h = -b / (2 * a) || 0;
       const k = c - (b * b) / (4 * a);
+      const square = h === 0 ? "x²" : `(x ${h < 0 ? "+" : "−"} ${fmt(Math.abs(h))})²`;
       return ok(
         [
-          { label: "Vertex form", value: `${fmt(a)}(x − ${fmt(-h)})² + ${fmt(k)}` },
-          { label: "h", value: fmt(-h) },
+          { label: "Vertex form", value: fmtPoly([[a, square], [k, ""]]) },
+          { label: "h", value: fmt(h) },
           { label: "k", value: fmt(k) },
         ],
         [{ title: "Complete the square", detail: `a(x−h)² + k` }],
@@ -508,36 +631,26 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "cubic-eq": {
-      // depressed cubic via Cardano for real root, then quadratic factor — simplified: try rational roots + numeric
       const a = num(input, "a", 1);
       const b = num(input, "b", -6);
       const c = num(input, "c", 11);
       const d = num(input, "d", -6);
       if (a === 0) throw new Error("Leading coefficient a cannot be 0.");
-      // Newton for one real root
-      let x = 0;
-      for (let i = 0; i < 40; i++) {
-        const f = a * x ** 3 + b * x ** 2 + c * x + d;
-        const df = 3 * a * x ** 2 + 2 * b * x + c;
-        if (Math.abs(df) < 1e-12) break;
-        x -= f / df;
-      }
-      // Factor as (x - r)(A x^2 + B x + C)
-      const r = x;
-      const A = a;
-      const B = b + a * r;
-      const C = c + b * r + a * r * r;
-      const disc = B * B - 4 * A * C;
-      const fields: CalcResult["fields"] = [{ label: "Real root (approx)", value: fmt(r) }];
-      if (disc >= 0) {
-        fields.push(
-          { label: "Root 2", value: fmt((-B + Math.sqrt(disc)) / (2 * A)) },
-          { label: "Root 3", value: fmt((-B - Math.sqrt(disc)) / (2 * A)) },
-        );
+      const roots = cubicRealRoots(a, b, c, d);
+      const fields: CalcResult["fields"] = [
+        { label: "Equation", value: `${fmtPoly([[a, "x³"], [b, "x²"], [c, "x"], [d, ""]])} = 0` },
+      ];
+      if (roots.length === 3) {
+        roots.forEach((r, i) => fields.push({ label: `Root ${i + 1}`, value: fmt(r) }));
       } else {
-        const real = -B / (2 * A);
-        const imag = Math.sqrt(-disc) / (2 * A);
+        // Divide out the real root; the remaining quadratic has complex roots.
+        const r = roots[0];
+        const B = b + a * r;
+        const C = c + B * r;
+        const real = -B / (2 * a) || 0;
+        const imag = Math.sqrt(Math.max(0, 4 * a * C - B * B)) / Math.abs(2 * a);
         fields.push(
+          { label: "Real root", value: fmt(r) },
           { label: "Complex root 2", value: `${fmt(real)} + ${fmt(imag)}i` },
           { label: "Complex root 3", value: `${fmt(real)} − ${fmt(imag)}i` },
         );
@@ -546,8 +659,8 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
     }
 
     case "dot-product": {
-      const a = (input.a ?? "1,2,3").split(/[,\s]+/).map(Number);
-      const b = (input.b ?? "4,5,6").split(/[,\s]+/).map(Number);
+      const a = (input.a ?? "1,2,3").trim().split(/[,\s]+/).map(Number);
+      const b = (input.b ?? "4,5,6").trim().split(/[,\s]+/).map(Number);
       if (a.length !== b.length || !a.every(Number.isFinite) || !b.every(Number.isFinite)) {
         throw new Error("Enter equal-length numeric vectors.");
       }
@@ -565,10 +678,11 @@ export function runSoupMath2(engine: string, input: Input): CalcResult | null {
       const n = Math.trunc(num(input, "n", 10));
       const k = Math.max(1, Math.trunc(num(input, "k", 2)));
       if (n < 0) throw new Error("n must be ≥ 0.");
-      let r = 1;
-      for (let i = n; i > 0; i -= k) r *= i;
+      if (n > 1000) throw new Error("Enter n up to 1000.");
+      let r = BigInt(1);
+      for (let i = n; i > 0; i -= k) r *= BigInt(i);
       return ok(
-        [{ label: `${n}${ "!".repeat(k)}`, value: r }],
+        [{ label: `${n}${ "!".repeat(Math.min(k, 6))}`, value: String(r) }],
         [{ title: "Multifactorial", detail: `n!... (${k} bangs)` }],
       );
     }

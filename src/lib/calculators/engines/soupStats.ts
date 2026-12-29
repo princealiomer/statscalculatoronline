@@ -9,6 +9,7 @@ import {
   variance,
 } from "@/lib/stats/descriptive";
 import { parseNumbers } from "@/lib/stats/parse";
+import { randInt, shuffle } from "./random";
 
 type Input = Record<string, string>;
 
@@ -22,15 +23,6 @@ function isSample(input: Input) {
 
 const SUITS = ["♠", "♥", "♦", "♣"];
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 function letterGrade(score: number): string {
   if (score >= 97) return "A+";
@@ -153,7 +145,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       let heads = 0;
       const sequence: string[] = [];
       for (let i = 0; i < n; i++) {
-        const h = Math.random() < 0.5;
+        const h = randInt(2) === 1;
         if (h) heads++;
         if (n <= 200) sequence.push(h ? "H" : "T");
       }
@@ -175,11 +167,14 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       const digits = Math.min(100, Math.max(1, Math.floor(Number(input.digits ?? 4))));
       const repeats = (input.repeats ?? "yes") !== "no";
       const count = Math.min(50, Math.max(1, Math.floor(Number(input.count ?? 1))));
+      if (!repeats && digits > 10) {
+        throw new Error("A PIN without repeated digits can be at most 10 digits long.");
+      }
       const pins: string[] = [];
       for (let p = 0; p < count; p++) {
-        if (repeats || digits > 10) {
+        if (repeats) {
           let pin = "";
-          for (let i = 0; i < digits; i++) pin += Math.floor(Math.random() * 10);
+          for (let i = 0; i < digits; i++) pin += randInt(10);
           pins.push(pin);
         } else {
           const pool = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, digits);
@@ -207,16 +202,24 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       const max = Number(input.max ?? 100);
       const n = Math.min(10000, Math.max(1, Math.floor(Number(input.n ?? 1))));
       const unique = (input.unique ?? "no") === "yes";
-      if (![min, max].every(Number.isFinite) || max < min) throw new Error("Invalid min/max range.");
-      const span = Math.floor(max) - Math.ceil(min) + 1;
+      const lowest = Math.ceil(min);
+      const span = Math.floor(max) - lowest + 1;
+      if (![min, max].every(Number.isFinite) || span < 1) {
+        throw new Error("Maximum must be at least as large as minimum, with a whole number between them.");
+      }
       if (unique && n > span) throw new Error("Not enough unique values in range.");
       const out: number[] = [];
       if (unique) {
-        const pool = Array.from({ length: span }, (_, i) => Math.ceil(min) + i);
-        out.push(...shuffle(pool).slice(0, n));
+        if (span <= 100000) {
+          out.push(...shuffle(Array.from({ length: span }, (_, i) => lowest + i)).slice(0, n));
+        } else {
+          const seen = new Set<number>();
+          while (seen.size < n) seen.add(lowest + randInt(span));
+          out.push(...seen);
+        }
       } else {
         for (let i = 0; i < n; i++) {
-          out.push(Math.floor(Math.random() * (Math.floor(max) - Math.ceil(min) + 1)) + Math.ceil(min));
+          out.push(lowest + randInt(span));
         }
       }
       const sorted = (input.sort ?? "no") === "yes" ? out.toSorted((a, b) => a - b) : out;
@@ -236,11 +239,15 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
         .map((s) => s.trim())
         .filter(Boolean);
       if (names.length < 1) throw new Error("Enter at least one name.");
-      const picks = Math.min(names.length, Math.max(1, Math.floor(Number(input.picks ?? 1))));
       const withRepeats = (input.repeats ?? "no") === "yes";
+      const wanted = Math.min(10000, Math.max(1, Math.floor(Number(input.picks ?? 1))));
+      if (!withRepeats && wanted > names.length) {
+        throw new Error(`Only ${names.length} names are listed. Pick fewer, or allow repeats.`);
+      }
+      const picks = wanted;
       const chosen: string[] = [];
       if (withRepeats) {
-        for (let i = 0; i < picks; i++) chosen.push(names[Math.floor(Math.random() * names.length)]);
+        for (let i = 0; i < picks; i++) chosen.push(names[randInt(names.length)]);
       } else {
         chosen.push(...shuffle(names).slice(0, picks));
       }
@@ -274,7 +281,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       const sets: string[] = [];
       for (let i = 0; i < n; i++) {
         let s = "";
-        for (let j = 0; j < len; j++) s += alphabet[Math.floor(Math.random() * alphabet.length)];
+        for (let j = 0; j < len; j++) s += alphabet[randInt(alphabet.length)];
         sets.push(s);
       }
       return ok(
@@ -350,7 +357,7 @@ export function runSoupStats(engine: string, input: Input): CalcResult | null {
       let weighted = 0;
       let weightSum = 0;
       for (const row of rows) {
-        const parts = row.split(/[,\s]+/).map(Number);
+        const parts = row.split(/[,\s]+/).filter(Boolean).map((v) => Number(v.replace(/%$/, "")));
         if (parts.length < 2 || !parts.every(Number.isFinite)) {
           throw new Error(`Bad row "${row}". Use: score, weight%`);
         }

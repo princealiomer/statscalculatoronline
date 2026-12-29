@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import type { CalculatorDef } from "@/lib/calculators/types";
 import type { FieldDef } from "@/lib/calculators/fields";
+import { isNumberList, visibleFields } from "@/lib/calculators/fieldHelpers";
 import { sampleValuesFor } from "@/lib/calculators/sampleInputs";
 import type { CalcResult } from "@/lib/stats/format";
 import { Button } from "@/components/ui/button";
@@ -59,14 +60,22 @@ export function CalculatorRunner({
   const formId = useId();
   const [values, setValues] = useState<Record<string, string>>(() => initialValues(fields));
   const [result, setResult] = useState<CalcResult | null>(null);
+  // Inputs as they were when the result was computed, so the report never mixes old and new.
+  const [ran, setRan] = useState<{ values: Record<string, string>; fields: FieldDef[] } | null>(null);
   const [pending, startTransition] = useTransition();
+  const shown = visibleFields(fields, values);
+  const hasPaste = shown.some((f) => f.type === "textarea");
 
   async function onRun(e: React.FormEvent) {
     e.preventDefault();
-    const { runEngine } = await import("@/lib/calculators/runEngine");
-    const next = runEngine(calculator.engine, values);
+    const { runCalculator } = await import("@/lib/calculators/runCalculator");
+    const next = runCalculator(calculator.engine, values);
     startTransition(() => {
       setResult(next);
+      setRan({
+        fields: shown,
+        values: Object.fromEntries(shown.map((f) => [f.name, values[f.name] ?? ""])),
+      });
     });
     if (window.matchMedia("(max-width: 1023px)").matches) {
       requestAnimationFrame(() => {
@@ -90,15 +99,23 @@ export function CalculatorRunner({
   }
 
   return (
-    <div className="grid gap-5 sm:gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+    <div className="grid items-start gap-5 sm:gap-8 lg:grid-cols-[1.1fr_0.9fr]">
       <Card>
         <CardHeader className="border-b">
           <CardTitle id={`${formId}-title`} className="font-display text-lg sm:text-xl">
             Calculator
           </CardTitle>
           <CardDescription>
-            Accepts commas, spaces, or new lines — paste from spreadsheets works. Use Sample vs
-            Population when shown so SD / variance match your design.
+            {fields.length === 0
+              ? "Press Calculate to see the guide."
+              : shown.some(isNumberList)
+                ? "Separate numbers with commas, spaces, or new lines. Pasting from a spreadsheet works."
+                : hasPaste
+                  ? "Put one row per line. Pasting from a spreadsheet works."
+                  : "Enter your values, then press Calculate."}
+            {fields.some((f) => f.name === "sampleType")
+              ? " Choose Sample if your data is part of a larger group."
+              : ""}
           </CardDescription>
           <CardAction>
             <div className="flex flex-wrap gap-2">
@@ -127,7 +144,7 @@ export function CalculatorRunner({
               </Empty>
             ) : (
               <FieldGroup>
-                {fields.map((f) => {
+                {shown.map((f) => {
                   const id = `${formId}-${f.name}`;
                   return (
                     <Field key={f.name}>
@@ -215,9 +232,9 @@ export function CalculatorRunner({
             {!result && (
               <Empty className="py-6">
                 <EmptyHeader>
-                  <EmptyTitle>Waiting for a run</EmptyTitle>
+                  <EmptyTitle>Your results will appear here</EmptyTitle>
                   <EmptyDescription>
-                    Results appear here after you run the calculator.
+                    Enter your values and press Calculate, or try the sample data.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -228,11 +245,17 @@ export function CalculatorRunner({
                 <AlertDescription>{result.error}</AlertDescription>
               </Alert>
             )}
+            {result?.notice && (
+              <Alert className="mb-3">
+                <AlertTitle>Check your input</AlertTitle>
+                <AlertDescription>{result.notice}</AlertDescription>
+              </Alert>
+            )}
             {result && !result.error && (
               <dl className="flex flex-col gap-1">
-                {result.fields.map((f) => (
+                {result.fields.map((f, i) => (
                   <div
-                    key={f.label}
+                    key={`${i}-${f.label}`}
                     className="flex flex-col gap-1 border-b border-border py-2.5 text-sm last:border-b-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
                   >
                     <dt className="shrink-0 text-muted-foreground">{f.label}</dt>
@@ -261,6 +284,10 @@ export function CalculatorRunner({
           </CardContent>
         </Card>
 
+        {calculator.engine.startsWith("chart-") && ran && (
+          <ChartPreview engine={calculator.engine} values={ran.values} result={result} />
+        )}
+
         {result && !result.error && result.steps.length > 0 && (
           <Card>
             <CardHeader>
@@ -269,7 +296,7 @@ export function CalculatorRunner({
             <CardContent>
               <ol className="flex flex-col gap-3">
                 {result.steps.map((s, i) => (
-                  <li key={s.title} className="flex flex-col gap-1 text-sm">
+                  <li key={`${i}-${s.title}`} className="flex flex-col gap-1 text-sm">
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary">{i + 1}</Badge>
                       <p className="font-medium text-foreground">{s.title}</p>
@@ -283,12 +310,8 @@ export function CalculatorRunner({
           </Card>
         )}
 
-        {result && !result.error && (
-          <ResultsReport calculator={calculator} result={result} values={values} fields={fields} />
-        )}
-
-        {calculator.engine.startsWith("chart-") && (
-          <ChartPreview engine={calculator.engine} values={values} result={result} />
+        {result && !result.error && ran && (
+          <ResultsReport calculator={calculator} result={result} values={ran.values} fields={ran.fields} />
         )}
       </div>
     </div>

@@ -1140,7 +1140,7 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-sphere": {
-    overview: "Volume and surface area of a sphere from its radius.",
+    overview: "This sphere calculator finds the volume and surface area of a ball from its radius. Volume grows with the cube of the radius and surface area with the square, so doubling the radius gives 8 times the volume but only 4 times the surface. If you measured the diameter, halve it first.",
     howTo: ["Enter radius r.", "Read volume and surface area."],
     formulas: [
       { label: "Volume", latex: "V=\\dfrac{4}{3}\\pi r^{3}" },
@@ -1184,7 +1184,7 @@ export const engineGuides: Record<string, Partial<CalculatorGuideContent>> = {
   },
 
   "geo-circle": {
-    overview: "Circumference, area, and diameter relations for a circle.",
+    overview: "This circle calculator finds the circumference, area, and diameter from the radius. Circumference is the distance around the edge, in the same unit as the radius; area is the space inside, in square units. If you measured straight across the circle, halve that diameter to get the radius.",
     howTo: ["Enter radius (or the value the field asks for).", "Read circumference and area."],
     formulas: [
       { label: "Area", latex: "A=\\pi r^{2}" },

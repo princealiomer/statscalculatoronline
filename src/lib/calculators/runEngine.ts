@@ -33,6 +33,7 @@ import {
   chiSquareGof,
   chiSquareIndependence,
   fishersExact,
+  friedmanTest,
   grubbsOutliers,
   kruskalWallis,
   binomialTest,
@@ -104,11 +105,12 @@ import {
   parseFactorRows,
   parseGroups,
   parseManovaRows,
-  parseMatrix,
   parseNumbers,
   parsePaired,
+  parseTable,
 } from "@/lib/stats/parse";
-import { apaTest, fmt, fmtP, type CalcResult } from "@/lib/stats/format";
+import { apaTest, fmt, fmtP, fmtPoly, type CalcResult } from "@/lib/stats/format";
+import { randUnit, shuffle } from "@/lib/calculators/engines/random";
 import { runSoupStats } from "@/lib/calculators/engines/soupStats";
 import { runSoupMath } from "@/lib/calculators/engines/soupMath";
 import { runSoupFinance } from "@/lib/calculators/engines/soupFinance";
@@ -148,6 +150,159 @@ function isSample(input: EngineInput): boolean {
 
 function ok(fields: CalcResult["fields"], steps: CalcResult["steps"], apa?: string): CalcResult {
   return { fields, steps, apa };
+}
+
+/** Density, cumulative and upper-tail probability for a continuous distribution at x. */
+function continuous(
+  dist: { pdf: (x: number, ...p: number[]) => number; cdf: (x: number, ...p: number[]) => number },
+  x: number,
+  params: number[],
+  title: string,
+  detail: string,
+): CalcResult {
+  if (![x, ...params].every(Number.isFinite)) throw new Error("Enter x and every parameter.");
+  const cdf = dist.cdf(x, ...params);
+  return ok(
+    [
+      { label: "P(X ≤ x) (CDF)", value: fmt(cdf) },
+      { label: "P(X > x)", value: fmt(Math.max(0, 1 - cdf)) },
+      { label: "Density f(x) (PDF)", value: fmt(dist.pdf(x, ...params)) },
+    ],
+    [
+      { title, detail },
+      { title: "Upper tail", detail: `P(X > ${fmt(x)}) = 1 − ${fmt(cdf)} = ${fmt(Math.max(0, 1 - cdf))}` },
+    ],
+  );
+}
+
+/** Point, cumulative and upper-tail probability for a discrete distribution at k. */
+function discrete(pmf: number, cdf: number, title: string, detail: string): CalcResult {
+  return ok(
+    [
+      { label: "P(X=k)", value: fmt(pmf) },
+      { label: "P(X≤k)", value: fmt(cdf) },
+      { label: "P(X>k)", value: fmt(Math.max(0, 1 - cdf)) },
+      { label: "P(X≥k)", value: fmt(Math.min(1, Math.max(0, 1 - cdf + pmf))) },
+    ],
+    [{ title, detail }],
+  );
+}
+
+const logChoose = (n: number, k: number) =>
+  jStat.gammaln(n + 1) - jStat.gammaln(k + 1) - jStat.gammaln(n - k + 1);
+
+function wholeAtLeast(value: number, min: number, label: string) {
+  if (!Number.isInteger(value) || value < min) {
+    throw new Error(`${label} must be a whole number of ${min} or more.`);
+  }
+}
+
+function openProbability(p: number) {
+  if (!(p > 0 && p <= 1)) throw new Error("p must be greater than 0 and at most 1.");
+}
+
+/** Two groups from the grouped field, or from separate dataA / dataB inputs. */
+function twoGroups(input: EngineInput, min: number) {
+  const { groups, labels } = parseGroups(input.data ?? "");
+  if (groups.length > 2) {
+    throw new Error(`This tool compares exactly two groups, but ${groups.length} were found.`);
+  }
+  const [a, b] = groups.length === 2 ? groups : [parseNumbers(input.dataA ?? ""), parseNumbers(input.dataB ?? "")];
+  if (a.length < min || b.length < min) {
+    throw new Error(`Enter two groups with at least ${min} value${min === 1 ? "" : "s"} each, e.g. “A: 1, 2, 3” and “B: 4, 5, 6” on separate lines.`);
+  }
+  return { a, b, labels: groups.length === 2 ? labels : ["Group 1", "Group 2"] };
+}
+
+function pairs(input: EngineInput, min: number) {
+  const { x, y } = parsePaired(input.data ?? "");
+  if (y.length < min) throw new Error(`Enter at least ${min} pairs, one “x, y” pair per line.`);
+  return { x, y };
+}
+
+/** Summaries for charts whose columns mean different things, so pooled quartiles would mislead. */
+function chartSummary(engine: string, text: string): CalcResult | null {
+  const done = (fields: CalcResult["fields"], detail: string) => ok(fields, [{ title: "Chart data", detail }]);
+  switch (engine) {
+    case "chart-forest": {
+      const rows = parseTable(text);
+      if (!rows.length || rows[0].length < 3) return null;
+      rows.forEach(([est, lo, hi], i) => {
+        if (lo > est || hi < est) throw new Error(`Row ${i + 1}: the estimate must lie between its lower and upper limits.`);
+      });
+      return done(
+        [
+          { label: "Studies", value: rows.length },
+          ...rows.map(([est, lo, hi], i) => ({ label: `Row ${i + 1}`, value: `${fmt(est)} [${fmt(lo)}, ${fmt(hi)}]` })),
+        ],
+        "Each row is an estimate with its lower and upper confidence limits",
+      );
+    }
+    case "chart-sankey": {
+      const rows = parseTable(text);
+      if (!rows.length || rows[0].length < 3) return null;
+      const largest = rows.reduce((m, r) => (r[2] > m[2] ? r : m));
+      return done(
+        [
+          { label: "Flows", value: rows.length },
+          { label: "Total flow", value: fmt(sum(rows.map((r) => r[2]))) },
+          { label: "Largest flow", value: `${largest[0]} → ${largest[1]} (${fmt(largest[2])})` },
+        ],
+        "Each row is source, target, amount",
+      );
+    }
+    case "chart-venn": {
+      const [a, b, both] = parseNumbers(text);
+      if (both === undefined) return null;
+      if (Math.min(a, b, both) < 0 || both > Math.min(a, b)) {
+        throw new Error("Enter size of A, size of B, then the overlap. The overlap cannot exceed either set.");
+      }
+      return done(
+        [
+          { label: "Only A", value: fmt(a - both) },
+          { label: "Only B", value: fmt(b - both) },
+          { label: "Both A and B", value: fmt(both) },
+          { label: "A or B", value: fmt(a + b - both) },
+        ],
+        `A = ${fmt(a)}, B = ${fmt(b)}, overlap = ${fmt(both)}`,
+      );
+    }
+    case "chart-roc":
+      return runSoupAdvStats("roc-auc", { data: text, threshold: "0.5" });
+    case "chart-heatmap":
+    case "chart-radar":
+    case "chart-bubble": {
+      const rows = parseTable(text);
+      if (!rows.length || rows[0].length < 2) return null;
+      const flat = rows.flat();
+      return done(
+        [
+          { label: "Rows × Columns", value: `${rows.length} × ${rows[0].length}` },
+          { label: "Smallest value", value: fmt(Math.min(...flat)) },
+          { label: "Largest value", value: fmt(Math.max(...flat)) },
+          ...rows[0].map((_, j) => ({ label: `Column ${j + 1} mean`, value: fmt(mean(rows.map((r) => r[j]))) })),
+        ],
+        "Each line of the input is one row",
+      );
+    }
+    case "chart-violin":
+    case "chart-box": {
+      const { groups, labels } = parseGroups(text);
+      if (groups.length < 2) return null;
+      return done(
+        groups.map((g, i) => {
+          const f = fiveNumberSummary(g);
+          return {
+            label: labels[i],
+            value: `n = ${g.length}, median ${fmt(f.median)}, Q1–Q3 ${fmt(f.q1)}–${fmt(f.q3)}, range ${fmt(f.min)}–${fmt(f.max)}`,
+          };
+        }),
+        "Five-number summary for each group",
+      );
+    }
+    default:
+      return null;
+  }
 }
 
 function fail(error: string): CalcResult {
@@ -566,9 +721,10 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "correlation":
       case "covariance": {
         const { x, y } = parsePaired(input.data ?? input.paired ?? "");
-        if (x.length < 2) throw new Error("Paste paired x,y rows or two equal-length series.");
+        if (y.length < 2) throw new Error("Enter at least 2 pairs, one “x, y” pair per line.");
         if (engine === "correlation") {
           const r = correlation(x, y);
+          if (!Number.isFinite(r)) throw new Error("One variable has the same value in every pair, so r is undefined.");
           return ok(
             [
               { label: "n", value: x.length },
@@ -606,13 +762,25 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             Z.push(p[2]);
           }
         }
-        if (X.length < 3) throw new Error("Paste at least 3 rows of x,y,z.");
+        const n = X.length;
+        if (n < 4) throw new Error("Paste at least 4 rows of x,y,z.");
         const rxy = correlation(X, Y);
         const rxz = correlation(X, Z);
         const ryz = correlation(Y, Z);
+        if (![rxy, rxz, ryz].every(Number.isFinite)) throw new Error("A column has the same value in every row, so correlation is undefined.");
+        if (1 - rxz ** 2 < 1e-10 || 1 - ryz ** 2 < 1e-10) {
+          throw new Error("z is an exact linear copy of x or y, so nothing is left to correlate after controlling for it.");
+        }
         const r = (rxy - rxz * ryz) / Math.sqrt((1 - rxz ** 2) * (1 - ryz ** 2));
+        const t = r * Math.sqrt((n - 3) / (1 - r * r));
         return ok(
-          [{ label: "Partial r (x,y|z)", value: fmt(r) }],
+          [
+            { label: "Partial r (x,y|z)", value: fmt(r) },
+            { label: "Simple r (x,y)", value: fmt(rxy) },
+            { label: "t", value: fmt(t) },
+            { label: "df", value: n - 3 },
+            { label: "p (two-sided)", value: fmtP(2 * (1 - jStat.studentt.cdf(Math.abs(t), n - 3))) },
+          ],
           [{ title: "Partial correlation", detail: `r_{xy.z} = ${fmt(r)}` }],
         );
       }
@@ -630,7 +798,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         });
 
       case "contingency": {
-        const m = parseMatrix(input.data ?? input.matrix ?? "");
+        const m = parseTable(input.data ?? input.matrix ?? "");
         if (!m.length) throw new Error("Paste a contingency table (rows of counts).");
         const rowSums = m.map((r) => r.reduce((a, b) => a + b, 0));
         const colSums = m[0].map((_, j) => m.reduce((s, r) => s + r[j], 0));
@@ -648,12 +816,13 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
 
       case "cronbach": {
         // rows = respondents, cols = items
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 2 || m[0].length < 2) throw new Error("Paste respondent×item scores matrix.");
         const k = m[0].length;
         const itemVars = Array.from({ length: k }, (_, j) => variance(m.map((r) => r[j])));
         const totals = m.map((r) => r.reduce((a, b) => a + b, 0));
         const totalVar = variance(totals);
+        if (totalVar === 0) throw new Error("Every respondent has the same total score, so α is undefined.");
         const alphaCron =
           (k / (k - 1)) * (1 - itemVars.reduce((a, b) => a + b, 0) / totalVar);
         return ok(
@@ -665,12 +834,11 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "irr": {
         // two raters: paste pairs
         const { x, y } = parsePaired(input.data ?? "");
-        if (x.length < 2) throw new Error("Paste paired rater scores.");
+        if (y.length < 2) throw new Error("Enter at least 2 pairs of ratings, one “rater 1, rater 2” pair per line.");
         const n = x.length;
         let agree = 0;
         for (let i = 0; i < n; i++) if (x[i] === y[i]) agree++;
         const po = agree / n;
-        // crude kappa with categories from union
         const cats = [...new Set([...x, ...y])];
         let pe = 0;
         for (const c of cats) {
@@ -678,11 +846,12 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           const p2 = y.filter((v) => v === c).length / n;
           pe += p1 * p2;
         }
-        const kappa = (po - pe) / (1 - pe || 1);
+        if (pe === 1) throw new Error("Both raters used a single category, so κ is undefined.");
+        const kappa = (po - pe) / (1 - pe);
         return ok(
           [
             { label: "Agreement %", value: fmt(po * 100) },
-            { label: "Cohen κ (approx)", value: fmt(kappa) },
+            { label: "Cohen’s κ", value: fmt(kappa) },
           ],
           [{ title: "Kappa", detail: `κ = (pₒ − pₑ)/(1 − pₑ) = ${fmt(kappa)}` }],
         );
@@ -709,6 +878,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         if (![responses, invited].every(Number.isFinite) || invited <= 0) {
           throw new Error("Provide responses and invited (sample size).");
         }
+        if (responses < 0 || responses > invited) throw new Error("Responses must be between 0 and the number invited.");
         const rate = (responses / invited) * 100;
         return ok(
           [{ label: "Response rate %", value: fmt(rate) }],
@@ -721,8 +891,10 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const lsl = Number(input.lsl);
         const usl = Number(input.usl);
         if (![lsl, usl].every(Number.isFinite)) throw new Error("Provide LSL and USL.");
+        if (usl <= lsl) throw new Error("USL must be greater than LSL.");
         const m = mean(data);
         const s = stdev(data);
+        if (s === 0) throw new Error("Every value is identical, so capability is undefined.");
         const cp = (usl - lsl) / (6 * s);
         const cpk = Math.min((usl - m) / (3 * s), (m - lsl) / (3 * s));
         return ok(
@@ -783,17 +955,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "two-sample-t": {
-        const { groups, labels } = parseGroups(input.data ?? "");
-        let a: number[];
-        let b: number[];
-        if (groups.length >= 2) {
-          a = groups[0];
-          b = groups[1];
-        } else {
-          a = parseNumbers(input.dataA ?? "");
-          b = parseNumbers(input.dataB ?? "");
-        }
-        if (a.length < 2 || b.length < 2) throw new Error("Provide two groups (blank-line separated or dataA/dataB).");
+        const { a, b, labels } = twoGroups(input, 2);
         const equalVar = (input.equalVar ?? "true") !== "false";
         const r = twoSampleT(a, b, equalVar, alt(input), alpha(input));
         return ok(
@@ -929,13 +1091,14 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
                 statistic: statLetter,
                 value: topPair.statistic,
                 p: minP,
+                alpha: alpha(input),
               })
             : undefined,
         );
       }
 
       case "rm-anova": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 2 || m[0].length < 2) {
           throw new Error("Paste subjects×conditions matrix (one row per subject).");
         }
@@ -952,7 +1115,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             })),
           ],
           [{ title: "Repeated-measures ANOVA", detail: `F=${fmt(r.F)}, p=${fmtP(r.p)}` }],
-          apaTest({ test: "Repeated-measures ANOVA", statistic: "F", value: r.F, df: `${r.dfCond}, ${r.dfError}`, p: r.p }),
+          apaTest({ test: "Repeated-measures ANOVA", statistic: "F", value: r.F, df: `${r.dfCond}, ${r.dfError}`, p: r.p, alpha: alpha(input) }),
         );
       }
 
@@ -983,6 +1146,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
                 value: top.F,
                 df: `${top.df}, ${r.dfError}`,
                 p: top.p,
+                alpha: alpha(input),
               })
             : undefined,
         );
@@ -1011,6 +1175,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
                 value: top.F,
                 df: `${top.df}, ${r.dfError}`,
                 p: top.p,
+                alpha: alpha(input),
               })
             : undefined,
         );
@@ -1030,7 +1195,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "MSE", value: fmt(r.mse) },
           ],
           [{ title: "ANCOVA", detail: `Groups: ${r.gLev.join(", ")}` }],
-          apaTest({ test: "ANCOVA (group effect)", statistic: "F", value: e.F, df: e.df, p: e.p }),
+          apaTest({ test: "ANCOVA (group effect)", statistic: "F", value: e.F, df: `${e.df}, ${r.dfError}`, p: e.p, alpha: alpha(input) }),
         );
       }
 
@@ -1054,6 +1219,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             value: r.RaoF,
             df: `${fmt(r.Fdf1)}, ${fmt(r.Fdf2)}`,
             p: r.p,
+            alpha: alpha(input),
           }),
         );
       }
@@ -1083,6 +1249,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             value: r.F,
             df: `${fmt(r.df1)}, ${fmt(r.df2)}`,
             p: r.p,
+            alpha: alpha(input),
           }),
         );
       }
@@ -1132,6 +1299,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             value: r.F,
             df: `${r.dfb}, ${r.dfw}`,
             p: r.p,
+            alpha: alpha(input),
           }),
         );
       }
@@ -1148,57 +1316,34 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             ...r.rankSums.map((rs, i) => ({ label: `${labels[i]} rank sum`, value: fmt(rs) })),
           ],
           [{ title: "Kruskal-Wallis", detail: `H=${fmt(r.H)}, p=${fmtP(r.p)}` }],
-          apaTest({ test: "Kruskal-Wallis", statistic: "H", value: r.H, df: r.df, p: r.p }),
+          apaTest({ test: "Kruskal-Wallis", statistic: "H", value: r.H, df: r.df, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "friedman": {
         // matrix: rows=blocks, cols=treatments
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 2 || m[0].length < 2) throw new Error("Paste blocks×treatments matrix.");
-        const b = m.length;
-        const k = m[0].length;
-        const ranks = m.map((row) => {
-          const indexed = row.map((v, i) => ({ v, i })).toSorted((a, c) => a.v - c.v);
-          const r = Array(k).fill(0);
-          indexed.forEach((item, idx) => {
-            r[item.i] = idx + 1;
-          });
-          return r;
-        });
-        const Rj = Array(k).fill(0);
-        for (const row of ranks) row.forEach((rv, j) => (Rj[j] += rv));
-        const chi2 =
-          (12 / (b * k * (k + 1))) * Rj.reduce((s, r) => s + r * r, 0) - 3 * b * (k + 1);
-        const df = k - 1;
-        const p = 1 - jStat.chisquare.cdf(chi2, df);
+        const { chi2, df, p, rankSums, b } = friedmanTest(m);
         return ok(
           [
             { label: "χ²", value: fmt(chi2) },
             { label: "df", value: df },
             { label: "p", value: fmtP(p) },
+            ...rankSums.map((r, i) => ({ label: `Treatment ${i + 1} mean rank`, value: fmt(r / b) })),
           ],
-          [{ title: "Friedman", detail: `χ²=${fmt(chi2)}` }],
-          apaTest({ test: "Friedman test", statistic: "χ²", value: chi2, df, p }),
+          [{ title: "Friedman", detail: `Tie-corrected χ²=${fmt(chi2)}` }],
+          apaTest({ test: "Friedman test", statistic: "χ²", value: chi2, df, p, alpha: alpha(input) }),
         );
       }
 
       case "mann-whitney": {
-        const { groups } = parseGroups(input.data ?? "");
-        let a: number[];
-        let b: number[];
-        if (groups.length >= 2) {
-          a = groups[0];
-          b = groups[1];
-        } else {
-          a = parseNumbers(input.dataA ?? "");
-          b = parseNumbers(input.dataB ?? "");
-        }
-        if (a.length < 1 || b.length < 1) throw new Error("Provide two groups.");
+        const { a, b } = twoGroups(input, 1);
         const r = mannWhitney(a, b, alt(input));
         return ok(
           [
             { label: "U", value: fmt(r.U) },
+            { label: "U₁ / U₂", value: `${fmt(r.U1)} / ${fmt(r.U2)}` },
             { label: "z", value: fmt(r.z) },
             { label: "p", value: fmtP(r.p) },
             { label: "Method", value: r.method },
@@ -1212,27 +1357,32 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
                   : `Normal approximation; U=${fmt(r.U)}, z=${fmt(r.z)}`,
             },
           ],
-          apaTest({ test: "Mann-Whitney U", statistic: "U", value: r.U, p: r.p }),
+          apaTest({ test: "Mann-Whitney U", statistic: "U", value: r.U, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "wilcoxon": {
         const { x, y } = parsePaired(input.data ?? "");
-        const r = y.length ? wilcoxonSignedRank(x, y) : wilcoxonSignedRank(needData(input));
+        const r = y.length
+          ? wilcoxonSignedRank(x, y, alt(input))
+          : wilcoxonSignedRank(needData(input), undefined, alt(input));
         return ok(
           [
             { label: "W", value: fmt(r.W) },
+            { label: "W+ / W−", value: `${fmt(r.Wplus)} / ${fmt(r.Wminus)}` },
+            { label: "n (non-zero differences)", value: r.n },
             { label: "z", value: fmt(r.z) },
             { label: "p", value: fmtP(r.p) },
+            { label: "Method", value: r.method },
           ],
           [{ title: "Wilcoxon signed-rank", detail: `W=${fmt(r.W)}` }],
-          apaTest({ test: "Wilcoxon signed-rank", statistic: "W", value: r.W, p: r.p }),
+          apaTest({ test: "Wilcoxon signed-rank", statistic: "W", value: r.W, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "chi-gof": {
         const observed = parseNumbers(input.data ?? input.observed ?? "");
-        const expected = input.expected ? parseNumbers(input.expected) : undefined;
+        const expected = input.expected?.trim() ? parseNumbers(input.expected) : undefined;
         if (observed.length < 2) throw new Error("Provide observed frequencies.");
         const r = chiSquareGof(observed, expected);
         return ok(
@@ -1241,13 +1391,16 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "df", value: r.df },
             { label: "p", value: fmtP(r.p) },
           ],
-          [{ title: "Goodness of fit", detail: `χ²=${fmt(r.chi2)}` }],
-          apaTest({ test: "Chi-square GOF", statistic: "χ²", value: r.chi2, df: r.df, p: r.p }),
+          [
+            { title: "Expected counts", detail: r.expected.map((v) => fmt(v)).join(", ") },
+            { title: "Goodness of fit", detail: `χ² = Σ(O − E)²/E = ${fmt(r.chi2)}` },
+          ],
+          apaTest({ test: "Chi-square GOF", statistic: "χ²", value: r.chi2, df: r.df, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "chi-ind": {
-        const table = parseMatrix(input.data ?? "");
+        const table = parseTable(input.data ?? "");
         if (table.length < 2) throw new Error("Paste contingency table.");
         const r = chiSquareIndependence(table);
         return ok(
@@ -1258,12 +1411,12 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "N", value: r.N },
           ],
           [{ title: "Independence test", detail: `χ²=${fmt(r.chi2)}, p=${fmtP(r.p)}` }],
-          apaTest({ test: "Chi-square independence", statistic: "χ²", value: r.chi2, df: r.df, p: r.p }),
+          apaTest({ test: "Chi-square independence", statistic: "χ²", value: r.chi2, df: r.df, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "fisher": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         let a: number, b: number, c: number, d: number;
         if (m.length === 2 && m[0].length === 2) {
           [[a, b], [c, d]] = m as [[number, number], [number, number]];
@@ -1332,14 +1485,14 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const n2 = Number(input.n2);
         if (![x1, n1, x2, n2].every(Number.isFinite)) throw new Error("Provide x1,n1,x2,n2.");
         const r = twoProportionZ(x1, n1, x2, n2, alt(input), alpha(input));
-        const lift = ((r.p1 - r.p2) / (r.p2 || 1)) * 100;
+        const lift = ((r.p1 - r.p2) / r.p2) * 100;
         return ok(
           [
             { label: "p1", value: fmt(r.p1) },
             { label: "p2", value: fmt(r.p2) },
             { label: "z", value: fmt(r.z) },
             { label: "p", value: fmtP(r.p) },
-            ...(engine === "ab-test" ? [{ label: "Lift %", value: fmt(lift) }] : []),
+            ...(engine === "ab-test" ? [{ label: "Relative lift of group 1 over 2", value: r.p2 === 0 ? "Undefined (p₂ = 0)" : `${fmt(lift)}%` }] : []),
           ],
           [{ title: "Two-proportion z", detail: `z=${fmt(r.z)}` }],
           apaTest({ test: "Two-proportion z-test", statistic: "z", value: r.z, p: r.p, alpha: r.alpha }),
@@ -1347,7 +1500,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "mcnemar": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         let b: number, c: number;
         if (m.length === 2 && m[0].length === 2) {
           b = m[0][1];
@@ -1356,16 +1509,21 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           b = Number(input.b);
           c = Number(input.c);
         }
-        if (![b, c].every(Number.isFinite)) throw new Error("Provide discordant counts b and c.");
-        const chi2 = (Math.abs(b - c) - 1) ** 2 / (b + c);
+        if (![b, c].every((v) => Number.isInteger(v) && v >= 0)) {
+          throw new Error("Enter a 2×2 table of whole-number counts.");
+        }
+        if (b + c === 0) throw new Error("There are no discordant pairs (b + c = 0), so the test is undefined.");
+        const chi2 = Math.max(0, Math.abs(b - c) - 1) ** 2 / (b + c);
+        const exactP = binomialTest(b, b + c, 0.5).p;
         const p = 1 - jStat.chisquare.cdf(chi2, 1);
         return ok(
           [
             { label: "χ² (continuity corr.)", value: fmt(chi2) },
             { label: "p", value: fmtP(p) },
+            { label: "Exact p (binomial)", value: fmtP(exactP) },
           ],
           [{ title: "McNemar", detail: `χ²=${fmt(chi2)}` }],
-          apaTest({ test: "McNemar test", statistic: "χ²", value: chi2, df: 1, p }),
+          apaTest({ test: "McNemar test", statistic: "χ²", value: chi2, df: 1, p, alpha: alpha(input) }),
         );
       }
 
@@ -1380,11 +1538,11 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             ...labels.map((l, i) => {
               const med = median(groups[i]);
               const mad = mean(groups[i].map((x) => Math.abs(x - med)));
-              return { label: `${l} median |dev|`, value: fmt(mad) };
+              return { label: `${l} mean |x − median|`, value: fmt(mad) };
             }),
           ],
           [{ title: "Brown–Forsythe (median center)", detail: `W=${fmt(r.F)} on |x − median|` }],
-          apaTest({ test: "Brown–Forsythe test", statistic: "W", value: r.F, df: `${r.dfb}, ${r.dfw}`, p: r.p }),
+          apaTest({ test: "Brown–Forsythe test", statistic: "W", value: r.F, df: `${r.dfb}, ${r.dfw}`, p: r.p, alpha: alpha(input) }),
         );
       }
 
@@ -1399,7 +1557,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "Excess kurtosis", value: fmt(r.kurtosis) },
           ],
           [{ title: "Normality (JB)", detail: `JB=${fmt(r.JB)}, p=${fmtP(r.p)}` }],
-          apaTest({ test: "Jarque–Bera normality", statistic: "JB", value: r.JB, df: 2, p: r.p }),
+          apaTest({ test: "Jarque–Bera normality", statistic: "JB", value: r.JB, df: 2, p: r.p, alpha: alpha(input) }),
         );
       }
 
@@ -1418,34 +1576,20 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "permutation": {
-        const { groups } = parseGroups(input.data ?? "");
-        let a: number[];
-        let b: number[];
-        if (groups.length >= 2) {
-          a = groups[0];
-          b = groups[1];
-        } else {
-          a = parseNumbers(input.dataA ?? "");
-          b = parseNumbers(input.dataB ?? "");
-        }
-        if (a.length < 2 || b.length < 2) throw new Error("Provide two groups.");
+        const { a, b } = twoGroups(input, 2);
         const obs = Math.abs(mean(a) - mean(b));
         const pooled = [...a, ...b];
         const nA = a.length;
-        const reps = Math.min(2000, Number(input.reps ?? 2000));
+        const reps = Math.min(5000, Number(input.reps ?? 5000));
         let count = 0;
         for (let r = 0; r < reps; r++) {
-          // Fisher–Yates shuffle copy
-          const sh = [...pooled];
-          for (let i = sh.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [sh[i], sh[j]] = [sh[j], sh[i]];
-          }
+          const sh = shuffle(pooled);
           const m1 = mean(sh.slice(0, nA));
           const m2 = mean(sh.slice(nA));
-          if (Math.abs(m1 - m2) >= obs) count++;
+          if (Math.abs(m1 - m2) >= obs - 1e-12 * Math.max(1, obs)) count++;
         }
-        const p = count / reps;
+        // Count the observed split itself, so p is never reported as exactly 0.
+        const p = (count + 1) / (reps + 1);
         return ok(
           [
             { label: "|Δmean|", value: fmt(obs) },
@@ -1458,6 +1602,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
 
       case "pvalue": {
         const stat = Number(input.statistic ?? input.x);
+        if (!Number.isFinite(stat)) throw new Error("Enter the test statistic.");
         const dist = (input.distribution ?? "z").toLowerCase();
         const a = alt(input);
         let p: number;
@@ -1470,8 +1615,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
                 ? 1 - jStat.studentt.cdf(stat, df)
                 : jStat.studentt.cdf(stat, df);
         } else if (dist === "chisquare" || dist === "chi") {
-          const df = Number(input.df);
-          p = 1 - jStat.chisquare.cdf(stat, df);
+          p = 1 - jStat.chisquare.cdf(stat, Number(input.df));
         } else if (dist === "f") {
           p = 1 - jStat.centralF.cdf(stat, Number(input.df1), Number(input.df2));
         } else {
@@ -1489,29 +1633,44 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const dist = (input.distribution ?? "z").toLowerCase();
         const a = alpha(input);
         const tail = alt(input);
-        const upperP = tail === "two-sided" ? 1 - a / 2 : 1 - a;
-        let crit: number;
-        if (dist === "t") {
-          const df = Number(input.df);
-          crit = jStat.studentt.inv(upperP, df);
-        } else if (dist === "chisquare" || dist === "chi") {
-          crit = jStat.chisquare.inv(upperP, Number(input.df));
-        } else if (dist === "f") {
-          crit = jStat.centralF.inv(upperP, Number(input.df1), Number(input.df2));
-        } else {
-          crit = jStat.normal.inv(upperP, 0, 1);
+        const names: Record<string, string> = { z: "z", t: "t", chi: "χ²", chisquare: "χ²", f: "F" };
+        const name = names[dist] ?? "z";
+        const inv = (p: number) => {
+          const v =
+            name === "t"
+              ? jStat.studentt.inv(p, Number(input.df))
+              : name === "χ²"
+                ? jStat.chisquare.inv(p, Number(input.df))
+                : name === "F"
+                  ? jStat.centralF.inv(p, Number(input.df1), Number(input.df2))
+                  : jStat.normal.inv(p, 0, 1);
+          return v.toFixed(4);
+        };
+        if (tail !== "two-sided") {
+          const crit = tail === "less" ? inv(a) : inv(1 - a);
+          return ok(
+            [{ label: "Critical value", value: crit }],
+            [{ title: "Critical value", detail: `${tail === "less" ? "Lower" : "Upper"}-tail area α = ${a}: ${name} = ${crit}` }],
+          );
         }
-        const critStr = Number.isFinite(crit) ? crit.toFixed(4) : "—";
+        if (name === "z" || name === "t") {
+          const crit = inv(1 - a / 2);
+          return ok(
+            [{ label: "Critical value", value: `±${crit}` }],
+            [{ title: "Critical value", detail: `α/2 = ${a / 2} in each tail: ${name} = ±${crit}` }],
+          );
+        }
+        // χ² and F tests normally reject only for large values, so lead with the right-tail value.
+        const right = inv(1 - a);
+        const bounds = `${inv(a / 2)} and ${inv(1 - a / 2)}`;
         return ok(
-          [{ label: "Critical value", value: critStr }],
           [
-            {
-              title: "Critical value",
-              detail:
-                tail === "two-sided"
-                  ? `${dist}: upper α/2 = ${critStr}`
-                  : `${dist}: upper α = ${critStr}`,
-            },
+            { label: "Critical value (right-tail)", value: right },
+            { label: "Two-tailed bounds (α/2 each)", value: bounds },
+          ],
+          [
+            { title: "Right-tail test", detail: `Independence, goodness-of-fit and ANOVA tests: reject when ${name} > ${right}` },
+            { title: "Two-tailed test", detail: `Tests of a variance or variance ratio: reject outside ${bounds}` },
           ],
         );
       }
@@ -1525,6 +1684,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           const s1 = stdev(a);
           const s2 = stdev(b);
           const sp = Math.sqrt(((a.length - 1) * s1 ** 2 + (b.length - 1) * s2 ** 2) / (a.length + b.length - 2));
+          if (!(sp > 0)) throw new Error("Each group needs at least 2 values with some variation.");
           const d = (m1 - m2) / sp;
           const g = d * (1 - 3 / (4 * (a.length + b.length) - 9));
           return ok(
@@ -1537,6 +1697,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         }
         const data = needData(input);
         const mu0 = Number(input.mu0 ?? 0);
+        if (stdev(data) === 0) throw new Error("Every value is identical, so the effect size is undefined.");
         const d = (mean(data) - mu0) / stdev(data);
         return ok([{ label: "Cohen d", value: fmt(d) }], [{ title: "One-sample d", detail: fmt(d) }]);
       }
@@ -1558,27 +1719,40 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "sample-size":
       case "survey-n": {
         const kind = input.kind ?? (engine === "survey-n" ? "proportion" : "mean");
-        const power = Number(input.power ?? 0.8);
         const a = alpha(input);
         const zA = jStat.normal.inv(1 - a / 2, 0, 1);
-        const zB = jStat.normal.inv(power, 0, 1);
-        if (kind === "proportion") {
-          const p = Number(input.p ?? 0.5);
-          const moe = Number(input.moe ?? 0.05);
-          const n = (zA ** 2 * p * (1 - p)) / moe ** 2;
-          return ok([{ label: "n", value: Math.ceil(n) }], [{ title: "Survey n", detail: `n = ${Math.ceil(n)}` }]);
-        }
-        const delta = Number(input.delta ?? input.effect ?? 0.5);
         const sd = Number(input.sd ?? 1);
+        // Tolerate floating residue: 384.0000001 needs 384, not 385.
+        const up = (v: number) => Math.ceil(v - 1e-9);
+        if (kind === "proportion" || engine === "survey-n") {
+          const moe = Number(input.moe ?? 0.05);
+          if (!(moe > 0)) throw new Error("The margin of error must be greater than 0.");
+          const p = Number(input.p ?? 0.5);
+          const n = kind === "proportion" ? (zA ** 2 * p * (1 - p)) / moe ** 2 : ((zA * sd) / moe) ** 2;
+          return ok(
+            [
+              { label: "Required sample size n", value: up(n) },
+              { label: "Confidence level", value: `${fmt((1 - a) * 100)}%` },
+            ],
+            [
+              {
+                title: kind === "proportion" ? "Estimate a proportion" : "Estimate a mean",
+                detail: `n = ${kind === "proportion" ? "z²·p(1 − p)/E²" : "(z·σ/E)²"} = ${fmt(n)}, rounded up to ${up(n)}`,
+              },
+            ],
+          );
+        }
+        const zB = jStat.normal.inv(Number(input.power ?? 0.8), 0, 1);
+        const delta = Number(input.delta ?? input.effect ?? 0.5);
         if (!(delta > 0) || !(sd > 0)) throw new Error("SD and detectable difference must be positive.");
         // Two-sample equal-n: n per group = 2 × ((zα/2 + zβ) σ / δ)²
         const nPerGroup = 2 * (((zA + zB) * sd) / delta) ** 2;
         return ok(
-          [{ label: "n (approx per group)", value: Math.ceil(nPerGroup) }],
+          [{ label: "n (approx per group)", value: up(nPerGroup) }],
           [
             {
               title: "Two-sample mean power",
-              detail: `n per group ≈ 2·((zα/2+zβ)·σ/δ)² = ${Math.ceil(nPerGroup)}`,
+              detail: `n per group ≈ 2·((zα/2+zβ)·σ/δ)² = ${up(nPerGroup)}`,
             },
           ],
         );
@@ -1604,18 +1778,29 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "basic-prob": {
         const pA = Number(input.pA);
         const pB = Number(input.pB);
-        const pAandB = Number(input.pAandB ?? NaN);
-        if (![pA, pB].every(Number.isFinite)) throw new Error("Provide P(A) and P(B).");
-        const indep = Number.isFinite(pAandB) ? pAandB : pA * pB;
-        const union = pA + pB - indep;
-        const pAgivenB = indep / (pB || 1);
+        if (![pA, pB].every((v) => v >= 0 && v <= 1)) throw new Error("Enter P(A) and P(B) between 0 and 1.");
+        const given = !!input.pAandB?.trim();
+        const both = given ? Number(input.pAandB) : pA * pB;
+        const low = Math.max(0, pA + pB - 1);
+        const high = Math.min(pA, pB);
+        if (!(both >= low - 1e-12 && both <= high + 1e-12)) {
+          throw new Error(`With these values, P(A∩B) must be between ${fmt(low)} and ${fmt(high)}.`);
+        }
+        const conditional = (d: number) => (d === 0 ? "Undefined (condition has probability 0)" : fmt(both / d));
+        const independent = Math.abs(both - pA * pB) < 1e-9;
         return ok(
           [
-            { label: "P(A∩B)", value: fmt(indep) },
-            { label: "P(A∪B)", value: fmt(union) },
-            { label: "P(A|B)", value: fmt(pAgivenB) },
+            { label: "P(A∩B)", value: fmt(both) },
+            { label: "P(A∪B)", value: fmt(pA + pB - both) },
+            { label: "P(A|B)", value: conditional(pB) },
+            { label: "P(B|A)", value: conditional(pA) },
+            { label: "P(not A)", value: fmt(1 - pA) },
+            { label: "Independent?", value: given ? (independent ? "Yes" : "No") : "Assumed (no P(A∩B) entered)" },
           ],
-          [{ title: "Probability rules", detail: "Addition and conditional probability" }],
+          [
+            { title: "Addition rule", detail: `P(A∪B) = ${fmt(pA)} + ${fmt(pB)} − ${fmt(both)} = ${fmt(pA + pB - both)}` },
+            { title: "Conditional probability", detail: "P(A|B) = P(A∩B) / P(B)" },
+          ],
         );
       }
 
@@ -1625,54 +1810,29 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         const sd = Number(input.sd ?? 1);
         if (engine === "dist-invnorm") {
           const p = Number(input.p ?? input.prob);
+          if (!(p > 0 && p < 1)) throw new Error("The probability must be between 0 and 1, not including either end.");
           const x = jStat.normal.inv(p, mu, sd);
-          return ok([{ label: "x", value: fmt(x) }], [{ title: "Inverse normal", detail: `x = Φ^{-1}(${p})` }]);
+          return ok([{ label: "x", value: fmt(x) }, { label: "z", value: fmt((x - mu) / sd) }], [{ title: "Inverse normal", detail: `x = Φ^{-1}(${p})` }]);
         }
         const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.normal.pdf(x, mu, sd)) },
-            { label: "CDF", value: fmt(jStat.normal.cdf(x, mu, sd)) },
-          ],
-          [{ title: "Normal", detail: `N(${mu}, ${sd}²)` }],
-        );
+        const res = continuous(jStat.normal, x, [mu, sd], "Normal", `N(${mu}, ${sd}²), z = ${fmt((x - mu) / sd)}`);
+        return { ...res, fields: [...res.fields, { label: "z", value: fmt((x - mu) / sd) }] };
       }
 
       case "dist-t": {
         const df = Number(input.df);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.studentt.pdf(x, df)) },
-            { label: "CDF", value: fmt(jStat.studentt.cdf(x, df)) },
-          ],
-          [{ title: "Student t", detail: `df=${df}` }],
-        );
+        return continuous(jStat.studentt, Number(input.x), [df], "Student t", `df=${df}`);
       }
 
       case "dist-chi": {
         const df = Number(input.df);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.chisquare.pdf(x, df)) },
-            { label: "CDF", value: fmt(jStat.chisquare.cdf(x, df)) },
-          ],
-          [{ title: "Chi-square", detail: `df=${df}` }],
-        );
+        return continuous(jStat.chisquare, Number(input.x), [df], "Chi-square", `df=${df}`);
       }
 
       case "dist-f": {
         const df1 = Number(input.df1);
         const df2 = Number(input.df2);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.centralF.pdf(x, df1, df2)) },
-            { label: "CDF", value: fmt(jStat.centralF.cdf(x, df1, df2)) },
-          ],
-          [{ title: "F distribution", detail: `df1=${df1}, df2=${df2}` }],
-        );
+        return continuous(jStat.centralF, Number(input.x), [df1, df2], "F distribution", `df1=${df1}, df2=${df2}`);
       }
 
       case "dist-binom": {
@@ -1687,48 +1847,50 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         if (!Number.isInteger(n) || n < 0) throw new Error("n must be a non-negative integer.");
         if (!Number.isInteger(k) || k < 0 || k > n) throw new Error("k must be an integer between 0 and n.");
         if (p < 0 || p > 1) throw new Error("p must be between 0 and 1.");
-        return ok(
-          [
-            { label: "P(X=k)", value: fmt(jStat.binomial.pdf(k, n, p)) },
-            { label: "P(X≤k)", value: fmt(jStat.binomial.cdf(k, n, p)) },
-          ],
-          [{ title: "Binomial", detail: `n=${n}, p=${p}` }],
-        );
+        const pmf = (x: number) =>
+          p === 0 || p === 1
+            ? Number(x === n * p)
+            : Math.exp(logChoose(n, x) + x * Math.log(p) + (n - x) * Math.log1p(-p));
+        // P(X ≤ k) as an incomplete beta function, accurate for any n.
+        const cdf = k === n ? 1 : p === 0 ? 1 : p === 1 ? 0 : jStat.ibeta(1 - p, n - k, k + 1);
+        return discrete(pmf(k), cdf, "Binomial", `n=${n}, p=${p}, mean=${fmt(n * p)}, SD=${fmt(Math.sqrt(n * p * (1 - p)))}`);
       }
 
       case "dist-pois": {
         const lambda = Number(input.lambda ?? input.mean);
         const k = Number(input.k ?? input.x);
-        return ok(
-          [
-            { label: "P(X=k)", value: fmt(jStat.poisson.pdf(k, lambda)) },
-            { label: "P(X≤k)", value: fmt(jStat.poisson.cdf(k, lambda)) },
-          ],
-          [{ title: "Poisson", detail: `λ=${lambda}` }],
-        );
+        wholeAtLeast(k, 0, "k");
+        if (!(lambda > 0)) throw new Error("λ must be greater than 0.");
+        const pmf = Math.exp(k * Math.log(lambda) - lambda - jStat.gammaln(k + 1));
+        // P(X ≤ k) equals the upper tail of a gamma(k + 1) variable at λ.
+        return discrete(pmf, 1 - jStat.lowRegGamma(k + 1, lambda), "Poisson", `λ=${lambda}, k=${k}`);
       }
 
       case "dist-geom": {
         const p = Number(input.p);
         const k = Number(input.k ?? input.x);
-        const pmf = p * (1 - p) ** (k - 1);
-        const cdf = 1 - (1 - p) ** k;
-        return ok(
-          [
-            { label: "P(X=k)", value: fmt(pmf) },
-            { label: "P(X≤k)", value: fmt(cdf) },
-          ],
-          [{ title: "Geometric", detail: `trials until first success, p=${p}` }],
-        );
+        openProbability(p);
+        wholeAtLeast(k, 1, "k");
+        return discrete(p * (1 - p) ** (k - 1), 1 - (1 - p) ** k, "Geometric", `trials until first success, p=${p}`);
       }
 
       case "dist-nbinom": {
         const r = Number(input.r);
         const p = Number(input.p);
         const k = Number(input.k ?? input.x);
-        const pmf =
-          jStat.combination(k - 1, r - 1) * p ** r * (1 - p) ** (k - r);
-        return ok([{ label: "P(X=k)", value: fmt(pmf) }], [{ title: "Negative binomial", detail: `r=${r}, p=${p}` }]);
+        openProbability(p);
+        wholeAtLeast(r, 1, "r");
+        if (!Number.isInteger(k) || k < r) {
+          throw new Error(`k is the total number of trials, so it must be a whole number of at least r (${r}).`);
+        }
+        if (k > 100000) throw new Error("Enter k up to 100,000.");
+        const pmf = (trials: number) =>
+          p === 1
+            ? Number(trials === r)
+            : Math.exp(logChoose(trials - 1, r - 1) + r * Math.log(p) + (trials - r) * Math.log1p(-p));
+        let cdf = 0;
+        for (let t = r; t <= k; t++) cdf += pmf(t);
+        return discrete(pmf(k), Math.min(1, cdf), "Negative binomial", `trial of the r-th success: r=${r}, p=${p}`);
       }
 
       case "dist-hyper": {
@@ -1749,112 +1911,82 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         if (k > n || k > K || n - k > N - K) {
           throw new Error("k is outside the feasible range for these N, K, n.");
         }
-        const pmf =
-          (jStat.combination(K, k) * jStat.combination(N - K, n - k)) /
-          jStat.combination(N, n);
-        if (!Number.isFinite(pmf)) throw new Error("Could not compute hypergeometric probability for these inputs.");
-        return ok([{ label: "P(X=k)", value: fmt(pmf) }], [{ title: "Hypergeometric", detail: `N=${N}, K=${K}, n=${n}` }]);
+        const pmf = (x: number) => Math.exp(logChoose(K, x) + logChoose(N - K, n - x) - logChoose(N, n));
+        let cdf = 0;
+        for (let x = Math.max(0, n - (N - K)); x <= k; x++) cdf += pmf(x);
+        return discrete(pmf(k), Math.min(1, cdf), "Hypergeometric", `N=${N}, K=${K}, n=${n}`);
       }
 
       case "dist-exp": {
         const rate = Number(input.rate ?? input.lambda ?? 1);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.exponential.pdf(x, rate)) },
-            { label: "CDF", value: fmt(jStat.exponential.cdf(x, rate)) },
-          ],
-          [{ title: "Exponential", detail: `rate=${rate}` }],
-        );
+        return continuous(jStat.exponential, Number(input.x), [rate], "Exponential", `rate=${rate}, mean=${fmt(1 / rate)}`);
       }
 
       case "dist-gamma": {
         const shape = Number(input.shape ?? input.alpha);
         const scale = Number(input.scale ?? input.theta ?? 1);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.gamma.pdf(x, shape, scale)) },
-            { label: "CDF", value: fmt(jStat.gamma.cdf(x, shape, scale)) },
-          ],
-          [{ title: "Gamma", detail: `shape=${shape}, scale=${scale}` }],
-        );
+        return continuous(jStat.gamma, Number(input.x), [shape, scale], "Gamma", `shape=${shape}, scale=${scale}`);
       }
 
       case "dist-beta": {
         const a = Number(input.alpha ?? input.a);
         const b = Number(input.beta ?? input.b);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.beta.pdf(x, a, b)) },
-            { label: "CDF", value: fmt(jStat.beta.cdf(x, a, b)) },
-          ],
-          [{ title: "Beta", detail: `α=${a}, β=${b}` }],
-        );
+        return continuous(jStat.beta, Number(input.x), [a, b], "Beta", `α=${a}, β=${b}`);
       }
 
       case "dist-unif": {
         const a = Number(input.a ?? 0);
         const b = Number(input.b ?? 1);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.uniform.pdf(x, a, b)) },
-            { label: "CDF", value: fmt(jStat.uniform.cdf(x, a, b)) },
-          ],
-          [{ title: "Uniform", detail: `U(${a}, ${b})` }],
-        );
+        if (b <= a) throw new Error("b must be greater than a.");
+        return continuous(jStat.uniform, Number(input.x), [a, b], "Uniform", `U(${a}, ${b})`);
       }
 
       case "dist-weibull": {
         const scale = Number(input.scale ?? 1);
         const shape = Number(input.shape ?? 1);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.weibull.pdf(x, scale, shape)) },
-            { label: "CDF", value: fmt(jStat.weibull.cdf(x, scale, shape)) },
-          ],
-          [{ title: "Weibull", detail: `scale=${scale}, shape=${shape}` }],
-        );
+        return continuous(jStat.weibull, Number(input.x), [scale, shape], "Weibull", `scale=${scale}, shape=${shape}`);
       }
 
       case "dist-lognorm": {
         const mu = Number(input.mean ?? input.mu ?? 0);
         const sigma = Number(input.sd ?? input.sigma ?? 1);
-        const x = Number(input.x);
-        return ok(
-          [
-            { label: "PDF", value: fmt(jStat.lognormal.pdf(x, mu, sigma)) },
-            { label: "CDF", value: fmt(jStat.lognormal.cdf(x, mu, sigma)) },
-          ],
-          [{ title: "Log-normal", detail: `μ=${mu}, σ=${sigma}` }],
-        );
+        return continuous(jStat.lognormal, Number(input.x), [mu, sigma], "Log-normal", `μ=${mu}, σ=${sigma}`);
       }
 
       case "dist-logistic": {
         const mu = Number(input.mean ?? 0);
         const s = Number(input.scale ?? 1);
-        const x = Number(input.x);
-        const z = (x - mu) / s;
-        const pdf = Math.exp(-z) / (s * (1 + Math.exp(-z)) ** 2);
-        const cdf = 1 / (1 + Math.exp(-z));
-        return ok(
-          [
-            { label: "PDF", value: fmt(pdf) },
-            { label: "CDF", value: fmt(cdf) },
-          ],
-          [{ title: "Logistic", detail: `μ=${mu}, s=${s}` }],
-        );
+        const logistic = {
+          pdf: (x: number) => 1 / (4 * s * Math.cosh((x - mu) / (2 * s)) ** 2),
+          cdf: (x: number) => 1 / (1 + Math.exp(-(x - mu) / s)),
+        };
+        return continuous(logistic, Number(input.x), [], "Logistic", `μ=${mu}, s=${s}`);
       }
 
       case "expected-value": {
         const values = parseNumbers(input.values ?? input.data ?? "");
         const probs = parseNumbers(input.probs ?? "");
+        if (probs.length && probs.length !== values.length) {
+          throw new Error(`Enter one probability per value: ${values.length} values, ${probs.length} probabilities.`);
+        }
+        if (probs.some((p) => p < 0 || p > 1)) throw new Error("Each probability must be between 0 and 1.");
+        if (probs.length && Math.abs(sum(probs) - 1) > 1e-6) {
+          throw new Error(`The probabilities add up to ${fmt(sum(probs))}, but they must add up to 1.`);
+        }
         if (values.length && probs.length === values.length) {
           const ev = values.reduce((s, v, i) => s + v * probs[i], 0);
-          return ok([{ label: "E[X]", value: fmt(ev) }], [{ title: "Discrete EV", detail: `Σ x p(x) = ${fmt(ev)}` }]);
+          const v = values.reduce((s, x, i) => s + probs[i] * (x - ev) ** 2, 0);
+          return ok(
+            [
+              { label: "E[X]", value: fmt(ev) },
+              { label: "Variance", value: fmt(v) },
+              { label: "SD", value: fmt(Math.sqrt(v)) },
+            ],
+            [
+              { title: "Discrete EV", detail: `Σ x p(x) = ${fmt(ev)}` },
+              { title: "Variance", detail: `Σ (x − E[X])² p(x) = ${fmt(v)}` },
+            ],
+          );
         }
         if (values.length) {
           return ok([{ label: "Sample mean ≈ E[X]", value: fmt(mean(values)) }], [{ title: "Empirical mean", detail: fmt(mean(values)) }]);
@@ -1863,12 +1995,13 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "rng": {
-        const n = Math.min(10000, Math.max(1, Number(input.n ?? 10)));
+        const n = Math.min(10000, Math.max(1, Math.floor(Number(input.n ?? 10))));
         const dist = (input.distribution ?? "uniform").toLowerCase();
+        if (dist !== "normal" && Number(input.b ?? 1) <= Number(input.a ?? 0)) throw new Error("The maximum must be greater than the minimum.");
         const out: number[] = [];
         for (let i = 0; i < n; i++) {
-          if (dist === "normal") out.push(jStat.normal.inv(Math.random(), Number(input.mean ?? 0), Number(input.sd ?? 1)));
-          else out.push(Number(input.a ?? 0) + Math.random() * (Number(input.b ?? 1) - Number(input.a ?? 0)));
+          if (dist === "normal") out.push(jStat.normal.inv(randUnit(), Number(input.mean ?? 0), Number(input.sd ?? 1)));
+          else out.push(Number(input.a ?? 0) + randUnit() * (Number(input.b ?? 1) - Number(input.a ?? 0)));
         }
         return ok(
           [
@@ -1900,10 +2033,14 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         return ok(
           [
             { label: "p̂", value: fmt(r.p) },
-            { label: "MoE", value: fmt(r.moe) },
-            { label: "CI", value: `[${fmt(r.low)}, ${fmt(r.high)}]` },
+            { label: "CI (Wilson, recommended)", value: `[${fmt(r.wilson[0])}, ${fmt(r.wilson[1])}]` },
+            { label: "CI (Wald)", value: `[${fmt(Math.max(0, r.low))}, ${fmt(Math.min(1, r.high))}]` },
+            { label: "MoE (Wald)", value: fmt(r.moe) },
           ],
-          [{ title: "Proportion CI", detail: `Wald interval` }],
+          [
+            { title: "Wald interval", detail: `p̂ ± z*·√(p̂(1 − p̂)/n) = ${fmt(r.p)} ± ${fmt(r.moe)}` },
+            { title: "Wilson interval", detail: "Score-based interval; more accurate when n is small or p̂ is near 0 or 1" },
+          ],
         );
       }
 
@@ -1919,9 +2056,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "ci-diff-means": {
-        const { groups } = parseGroups(input.data ?? "");
-        const a = groups[0] ?? parseNumbers(input.dataA ?? "");
-        const b = groups[1] ?? parseNumbers(input.dataB ?? "");
+        const { a, b } = twoGroups(input, 2);
         const r = diffMeansCI(a, b, (input.equalVar ?? "true") !== "false", level(input));
         return ok(
           [
@@ -1950,7 +2085,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "ci-corr": {
-        const { x, y } = parsePaired(input.data ?? "");
+        const { x, y } = pairs(input, 4);
         const r = correlationCI(x, y, level(input));
         return ok(
           [
@@ -1973,8 +2108,8 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "slr": {
-        const { x, y } = parsePaired(input.data ?? "");
-        if (x.length < 3) throw new Error("Paste paired x,y with at least 3 rows.");
+        const { x, y } = pairs(input, 3);
+        if (new Set(x).size < 2) throw new Error("All x values are the same, so the slope is undefined.");
         const r = simpleLinearRegression(x, y);
         return ok(
           [
@@ -1986,17 +2121,17 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "p (slope)", value: fmtP(r.p) },
           ],
           [
-            { title: "Model", detail: `y = ${fmt(r.intercept)} + ${fmt(r.slope)} x` },
+            { title: "Model", detail: `y = ${fmtPoly([[r.slope, "x"], [r.intercept, ""]])}` },
             { title: "Fit", detail: `R²=${fmt(r.r2)}` },
           ],
-          apaTest({ test: "Simple linear regression (slope)", statistic: "t", value: r.t, df: r.n - 2, p: r.p }),
+          apaTest({ test: "Simple linear regression (slope)", statistic: "t", value: r.t, df: r.n - 2, p: r.p, alpha: alpha(input) }),
         );
       }
 
       case "poly-reg": {
-        const { x, y } = parsePaired(input.data ?? "");
-        if (x.length < 3) throw new Error("Paste paired x,y with at least 3 rows.");
-        const degree = Math.min(4, Math.max(2, Number(input.degree ?? 2) || 2));
+        const { x, y } = pairs(input, 3);
+        const degree = Number(input.degree ?? 2);
+        if (![2, 3, 4].includes(degree)) throw new Error("The degree must be 2, 3, or 4.");
         const fit =
           degree === 2 ? quadraticRegression(x, y) : polynomialRegression(x, y, degree);
         const coeffs: number[] =
@@ -2031,21 +2166,22 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "quad-reg": {
-        const { x, y } = parsePaired(input.data ?? "");
+        const { x, y } = pairs(input, 3);
         const r = quadraticRegression(x, y);
         return ok(
           [
-            { label: "a", value: fmt(r.a) },
-            { label: "b", value: fmt(r.b) },
-            { label: "c", value: fmt(r.c) },
+            { label: "a (x² coefficient)", value: fmt(r.c) },
+            { label: "b (x coefficient)", value: fmt(r.b) },
+            { label: "c (constant)", value: fmt(r.a) },
             { label: "R²", value: fmt(r.r2) },
           ],
-          [{ title: "Quadratic", detail: `y = ${fmt(r.a)} + ${fmt(r.b)}x + ${fmt(r.c)}x²` }],
+          [{ title: "Quadratic", detail: `y = ${fmtPoly([[r.c, "x²"], [r.b, "x"], [r.a, ""]])}` }],
         );
       }
 
       case "exp-reg": {
-        const { x, y } = parsePaired(input.data ?? "");
+        const { x, y } = pairs(input, 3);
+        if (new Set(x).size < 2) throw new Error("All x values are the same, so the curve cannot be fitted.");
         const r = exponentialRegression(x, y);
         return ok(
           [
@@ -2059,17 +2195,24 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
 
       case "mlr":
       case "log-reg": {
-        const rows = parseMatrix(input.data ?? "");
+        const rows = parseTable(input.data ?? "");
         if (rows.length < 4) throw new Error("Paste rows as y,x1,x2,...");
         const y = rows.map((r) => r[0]);
         const X = rows.map((r) => r.slice(1));
         if (engine === "log-reg") {
-          const { beta } = logisticRegression(X, y);
+          const fit = logisticRegression(X, y);
           return ok(
-            beta.map((b, i) => ({
-              label: i === 0 ? "Intercept" : `β${i}`,
-              value: fmt(b),
-            })),
+            [
+              ...fit.beta.flatMap((b, i) => {
+                const name = i === 0 ? "Intercept" : `β${i}`;
+                return [
+                  { label: name, value: `${fmt(b)} (SE ${fmt(fit.se[i])}, p = ${fmtP(fit.pValues[i])})` },
+                  ...(i ? [{ label: `Odds ratio x${i}`, value: fmt(Math.exp(b)) }] : []),
+                ];
+              }),
+              { label: "Log-likelihood", value: fmt(fit.logLik) },
+              { label: "n", value: fit.n },
+            ],
             [{ title: "Logistic regression", detail: "Newton–Raphson coefficients" }],
           );
         }
@@ -2078,17 +2221,19 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
           [
             ...fit.beta.map((b, i) => ({
               label: i === 0 ? "Intercept" : `β${i}`,
-              value: fmt(b),
+              value: `${fmt(b)} (SE ${fmt(fit.se[i])}, t = ${fmt(fit.t[i])}, p = ${fmtP(fit.pValues[i])})`,
             })),
             { label: "R²", value: fmt(fit.r2) },
             { label: "Adj R²", value: fmt(fit.adjR2) },
+            { label: "F", value: `${fmt(fit.F)} (df ${fit.p}, ${fit.df})` },
+            { label: "p (overall)", value: fmtP(fit.pF) },
           ],
           [{ title: "Multiple regression", detail: `R²=${fmt(fit.r2)}` }],
         );
       }
 
       case "tobit": {
-        const rows = parseMatrix(input.data ?? "");
+        const rows = parseTable(input.data ?? "");
         if (rows.length < 5) throw new Error("Paste rows as y,x1,x2,...");
         const limit = Number(input.limit ?? "0");
         const fit = tobitMLE(rows, Number.isFinite(limit) ? limit : 0);
@@ -2114,14 +2259,14 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "pca": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 2 || m[0].length < 2) throw new Error("Paste numeric matrix (rows=obs, cols=vars).");
         const { components } = runPca(m, true);
         const show = components.slice(0, Math.min(3, components.length));
         return ok(
           show.flatMap((c, i) => [
-            { label: `PC${i + 1} eigenvalue`, value: fmt(c.eigenvalue) },
-            { label: `PC${i + 1} variance`, value: `${fmt(c.varianceExplained)}%` },
+            { label: `PC${i + 1} eigenvalue`, value: fmt(Math.max(0, c.eigenvalue)) },
+            { label: `PC${i + 1} variance`, value: `${fmt(Math.max(0, c.varianceExplained))}%` },
             { label: `PC${i + 1} cumulative`, value: `${fmt(c.cumulative)}%` },
             {
               label: `PC${i + 1} loadings`,
@@ -2138,14 +2283,14 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "efa": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         const nFactorsRaw = Number(input.nFactors);
         const nFactors = Number.isFinite(nFactorsRaw) && nFactorsRaw > 0 ? Math.floor(nFactorsRaw) : undefined;
         const { factors, communalities, kmo, nFactors: k } = runEfa(m, nFactors);
         return ok(
           [
             { label: "Factors extracted", value: k },
-            { label: "KMO (approx)", value: fmt(kmo) },
+            { label: "KMO", value: Number.isFinite(kmo) ? fmt(kmo) : "Undefined (variables are collinear)" },
             ...factors.flatMap((f, i) => [
               { label: `Factor ${i + 1} λ`, value: fmt(f.eigenvalue) },
               { label: `Factor ${i + 1} var %`, value: `${fmt(f.varianceExplained)}%` },
@@ -2163,7 +2308,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "cfa": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         const fit = cfaOneFactor(m);
         return ok(
           [
@@ -2191,7 +2336,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "lda": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         const fit = runLda(m);
         return ok(
           [
@@ -2214,7 +2359,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "cca": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         const nXRaw = Number(input.nX ?? "2");
         const nX = Number.isFinite(nXRaw) && nXRaw >= 1 ? Math.floor(nXRaw) : Math.max(1, Math.floor(m[0].length / 2));
         const fit = runCca(m, nX);
@@ -2336,20 +2481,26 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "did": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (!m.length) {
           const a = Number(input.treatPost);
           const b = Number(input.treatPre);
           const c = Number(input.ctrlPost);
           const d = Number(input.ctrlPre);
+          if (![a, b, c, d].every(Number.isFinite)) throw new Error("Enter all four group means.");
           const did = a - b - (c - d);
-          return ok([{ label: "DiD estimate", value: fmt(did) }], [{ title: "DiD", detail: `(Tpost−Tpre) − (Cpost−Cpre)` }]);
+          return ok(
+            [
+              { label: "DiD estimate", value: fmt(did) },
+              { label: "Treated change", value: fmt(a - b) },
+              { label: "Control change", value: fmt(c - d) },
+            ], [{ title: "DiD", detail: `(Tpost−Tpre) − (Cpost−Cpre)` }]);
         }
         throw new Error("For matrix DiD, use cell-mean inputs (treat/control × pre/post).");
       }
 
       case "iv": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 3 || m[0].length < 3) throw new Error("Paste rows: y,x,z (outcome, endogenous, instrument).");
         const y = m.map((r) => r[0]);
         const x = m.map((r) => r[1]);
@@ -2358,16 +2509,17 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         return ok(
           [
             { label: "IV estimate (β)", value: fmt(iv.beta) },
-            { label: "SE (approx)", value: fmt(iv.se) },
+            { label: "SE", value: fmt(iv.se) },
             { label: "n", value: iv.n },
-            { label: "1st-stage slope (x~z)", value: fmt(iv.firstStageF) },
+            { label: "1st-stage slope (x~z)", value: fmt(iv.firstStageSlope) },
+            { label: "1st-stage F (weak if < 10)", value: fmt(iv.firstStageF) },
           ],
           [{ title: "2SLS", detail: "First stage x~z; second stage y~x̂" }],
         );
       }
 
       case "rdd": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 4) throw new Error("Paste y,running per row (or y,running,treatment).");
         const y = m.map((r) => r[0]);
         const running = m.map((r) => (r.length >= 2 ? r[1] : 0));
@@ -2378,7 +2530,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         return ok(
           [
             { label: "LATE (τ)", value: fmt(fit.late) },
-            { label: "SE (approx)", value: fmt(fit.se) },
+            { label: "SE", value: fmt(fit.se) },
             { label: "Cutoff", value: fit.cutoff },
             { label: "Bandwidth", value: fmt(fit.bandwidth) },
             { label: "n (local)", value: fit.n },
@@ -2388,7 +2540,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "panel": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 4 || m[0].length < 3) throw new Error("Paste rows: y,x,entity (or y,x,id).");
         const y = m.map((r) => r[0]);
         const x = m.map((r) => r[1]);
@@ -2397,7 +2549,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
         return ok(
           [
             { label: "Within β (FE)", value: fmt(fe.beta) },
-            { label: "SE (approx)", value: fmt(fe.se) },
+            { label: "SE", value: fmt(fe.se) },
             { label: "n", value: fe.n },
             { label: "Entities", value: fe.entities },
           ],
@@ -2422,7 +2574,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       }
 
       case "vintage": {
-        const m = parseMatrix(input.data ?? "");
+        const m = parseTable(input.data ?? "");
         if (m.length < 3 || m[0].length < 3) throw new Error("Paste rows: cohort,age,rate (or vintage,month,value).");
         const cohort = m.map((r) => String(r[0]));
         const age = m.map((r) => r[1]);
@@ -2447,12 +2599,11 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
       case "randomize": {
         const n = Number(input.n ?? 20);
         const arms = Number(input.arms ?? 2);
+        wholeAtLeast(n, 1, "Units");
+        wholeAtLeast(arms, 2, "Arms");
+        if (arms > 26 || n > 10000) throw new Error("Enter at most 26 arms and 10,000 units.");
         const labels = Array.from({ length: arms }, (_, i) => String.fromCharCode(65 + i));
-        const assign = Array.from({ length: n }, (_, i) => labels[i % arms]);
-        for (let i = assign.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [assign[i], assign[j]] = [assign[j], assign[i]];
-        }
+        const assign = shuffle(Array.from({ length: n }, (_, i) => labels[i % arms]));
         return ok(
           [
             { label: "Assignments", value: assign.join(", ") },
@@ -2538,6 +2689,8 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             [{ title: "Bivariate summary", detail: "Ready for scatter / slope plot" }],
           );
         }
+        const special = chartSummary(engine, input.data ?? "");
+        if (special) return special;
         const data = needData(input, 1);
         const freq = frequencyTable(data);
         const fives = data.length >= 2 ? fiveNumberSummary(data) : null;
@@ -2556,7 +2709,7 @@ export function runEngine(engine: string, input: EngineInput): CalcResult {
             { label: "Distinct", value: freq.length },
             { label: "Top frequencies", value: freq.slice(0, 8).map((r) => `${r.value}:${r.count}`).join(", ") },
           ],
-          [{ title: "Chart data summary", detail: `${engine} — use frequencies / five-number summary` }],
+          [{ title: "Chart data summary", detail: "Five-number summary and value counts of the plotted data" }],
         );
       }
 

@@ -541,7 +541,12 @@ export function ChartPreview({
 
   if (!result || result.error) return null;
 
-  const built = buildChart(engine, values);
+  let built: ReturnType<typeof buildChart> = null;
+  try {
+    built = buildChart(engine, values);
+  } catch {
+    // Data the chart cannot parse: keep the numeric results and skip the picture.
+  }
   if (!built) return null;
 
   const { title, chart, subtitle } = built;

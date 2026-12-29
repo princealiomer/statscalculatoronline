@@ -1308,7 +1308,7 @@ export const engineExtras: Record<string, Partial<CalculatorGuideContent>> = {
   },
   "kg-lb": {
     overview:
-      "Kilograms to pounds converts SI mass into avoirdupois using 1 kg ≈ 2.20462 lb.",
+      "This converter changes kilograms to pounds using the exact definition 1 lb = 0.45359237 kg, so 1 kg ≈ 2.20462 lb. For a quick mental check, double the kilograms and add 10%: 70 kg is about 140 + 14 = 154 lb.",
     whenToUse: "Use when a metric mass must be shown in pounds.",
     formulas: [{ label: "kg→lb", latex: "\\mathrm{lb}=2.20462\\cdot\\mathrm{kg}" }],
     example: "70 kg → 154.32 lb.",

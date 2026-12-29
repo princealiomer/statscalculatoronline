@@ -53,11 +53,11 @@ export function CalculatorsSearch() {
       </form>
       {q.trim() && (
         <>
-          <p className="sr-only" role="status">
+          <p className="text-sm text-muted-foreground" role="status">
             {results.length} {results.length === 1 ? "match" : "matches"}
           </p>
           <ul className="flex flex-col gap-2">
-            {results.slice(0, 12).map((c) => (
+            {results.slice(0, 24).map((c) => (
               <li key={`${c.category}/${c.slug}`}>
                 <Link
                   href={`/calculators/${c.category}/${c.slug}`}

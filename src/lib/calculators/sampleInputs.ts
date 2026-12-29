@@ -1,3 +1,6 @@
+import { isOptional } from "@/lib/calculators/fieldHelpers";
+import type { FieldDef } from "@/lib/calculators/fields";
+
 /**
  * Engine-aware Sample data for CalculatorRunner.
  * Matrix / paired tools must not reuse the univariate list — parseMatrix
@@ -227,15 +230,15 @@ Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
   "point-biserial": { data: "0,10\n0,12\n0,11\n1,15\n1,14\n1,16\n0,13\n1,17" },
   logrank: { data: "12,1,A\n18,0,A\n25,1,A\n14,1,B\n22,0,B\n30,1,B" },
   cox: { data: "12,1,A\n18,0,A\n25,1,A\n14,1,B\n22,0,B\n30,1,B" },
-  iv: { data: "10,2,5\n12,3,6\n9,1,4\n11,2.5,5.5\n13,3.2,7" },
+  iv: { data: "10,2,5\n12,3,6\n9,1,4\n11,2.5,5.5\n13,3.2,7\n14,4.1,7.5\n10.5,1.8,4.8" },
   rdd: {
     data: "10,-2\n11,-0.5\n14,0.2\n13,1.5\n16,2.0\n9,-1.5\n15,0.8",
     cutoff: "0",
   },
-  panel: { data: "1,2,1\n2,3,1\n3,4,2\n5,6,2\n4,5,2" },
+  panel: { data: "1,2,1\n2.4,3,1\n2.9,4,1\n5,6,2\n4.2,5,2\n6.1,7,2\n3,2,3\n4.1,3,3\n4.8,4,3" },
   crossover: { data: "1,10,12,AB\n2,9,11,BA\n3,10,13,AB\n4,8,10,BA" },
   vintage: { data: "2020,1,0.02\n2020,2,0.03\n2020,3,0.04\n2021,1,0.015\n2021,2,0.025" },
-  "partial-corr": { data: XYZ },
+  "partial-corr": { data: "2, 4, 1\n3, 5, 3\n5, 9, 2\n6, 8, 5\n8, 13, 4\n9, 12, 6" },
 
   // Matrix / multivariate
   contingency: { data: CONTINGENCY },
@@ -250,8 +253,8 @@ Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
   cfa: { data: PCA_LIKE },
   lda: { data: LDA },
   cca: { data: CCA, nX: "2" },
-  mlr: { data: MLR },
-  "log-reg": { data: MLR },
+  mlr: { data: "12, 2, 5\n15, 3, 6\n14, 4, 4\n20, 5, 8\n19, 6, 6\n25, 7, 9\n24, 8, 7\n29, 9, 10" },
+  "log-reg": { data: "0, 1.0\n0, 1.5\n0, 2.0\n1, 2.2\n0, 2.8\n1, 3.0\n0, 3.3\n1, 3.7\n1, 4.2\n1, 5.0" },
   tobit: { data: TOBIT, limit: "0" },
 
   // Adv
@@ -277,7 +280,7 @@ Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
   "mann-whitney": { data: TWO_GROUPS },
   permutation: { data: TWO_GROUPS },
   "ci-diff-means": { data: TWO_GROUPS },
-  levene: { data: TWO_GROUPS },
+  levene: { data: "Group A: 10, 12, 14, 15, 16, 18\nGroup B: 4, 9, 13, 18, 22, 27" },
 
   // Multi-group
   kruskal: { data: THREE_GROUPS },
@@ -310,20 +313,21 @@ Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
     sigma2: "3",
   },
   "effect-size": {
+    design: "two",
     dataA: "10, 12, 14, 15, 16, 18",
-    dataB: "8, 9, 11, 12, 13, 20",
+    dataB: "8, 9, 11, 12, 13, 14",
   },
 
-  zscore: { data: UNI, mean: "16.92", sd: "3.12" },
-  critical: { distribution: "chi", df: "5", alpha: "0.05", alternative: "two-sided" },
+  zscore: { data: UNI },
+  critical: { distribution: "t", df: "10", alpha: "0.05", alternative: "two-sided" },
   "sample-size": { kind: "mean", sd: "1", delta: "0.5", power: "0.8", alpha: "0.05" },
   "odds-convert": { a: "5", b: "2" },
   "dist-binom": { k: "3", n: "10", p: "0.4" },
   "dist-hyper": { k: "2", N: "50", K: "10", n: "5" },
 
   // Sample buttons that previously fell back to UNI / empty fields
-  mediator: { data: "10,2,3\n12,3,4\n9,1,2\n15,5,6\n11,2,3\n14,4,5" },
-  moderator: { data: "10,2,1\n12,3,0\n9,1,1\n15,5,0\n11,2,1\n14,4,0" },
+  mediator: { data: "10,2,3\n12,3,5\n9,1,2\n15,5,6\n11,2,4\n14,4,4\n16,5,7\n13,4,6" },
+  moderator: { data: "10,2,1\n12,3,2\n9,1,1\n17,5,3\n11,2,2\n14,4,1\n16,4,3\n10,1,3\n13,3,3" },
   "response-rate": { responses: "72", invited: "100" },
   "vote-percent": { data: "120, 95, 40" },
   bartlett: { data: "1,2,3,4\n\n5,6,7,9\n\n2,3,3,4" },
@@ -338,8 +342,33 @@ Group C: 8, 9, 9, 10, 11, 12, 13, 14`,
   "basic-prob": { pA: "0.3", pB: "0.4", pAandB: "0.1" },
   "expected-value": { values: "1,2,3,4", probs: "0.1,0.2,0.3,0.4" },
   multinomial: { n: "10", probs: "0.2,0.3,0.5", counts: "2,3,5" },
-  vif: { data: "1,2,3\n2,3,5\n3,3,6\n4,5,8\n5,5,9\n6,7,11" },
-  "fleiss-kappa": { data: "0,1,2\n1,1,1\n2,0,1\n0,2,1" },
+  vif: { data: "1,2,3\n2,3,1\n3,3,6\n4,5,2\n5,5,9\n6,7,4\n7,6,8" },
+  "fleiss-kappa": { data: "0,0,5\n0,4,1\n5,0,0\n1,4,0\n0,1,4\n5,0,0" },
+  "one-sample-t": { data: UNI, mu0: "16" },
+  spearman: { data: "1, 2\n2, 4\n3, 5\n4, 4\n5, 7\n6, 9" },
+  kendall: { data: "1, 2\n2, 4\n3, 5\n4, 4\n5, 7\n6, 9" },
+  "slope-test": { data: "1, 2\n2, 4\n3, 5\n4, 4\n5, 7\n6, 9" },
+  irr: { data: "1, 1\n2, 2\n1, 1\n3, 2\n2, 2\n3, 3\n1, 2\n3, 3" },
+  likert: { data: "4, 5, 3, 4, 2, 5, 4, 3, 4, 5, 1, 4" },
+  tost: { data: "0.1, -0.2, 0.05, 0.0, -0.1, 0.15, 0.02", low: "-0.5", high: "0.5" },
+  pvalue: { statistic: "2.1", distribution: "z", alternative: "two-sided" },
+  npv: { rate: "10", cashflows: "-1000, 300, 400, 500" },
+  did: { treatPre: "20", treatPost: "30", ctrlPre: "18", ctrlPost: "22" },
+  "ci-diff-props": { x1: "45", n1: "100", x2: "30", n2: "100" },
+  "dist-t": { x: "2.1", df: "10" },
+  "dist-chi": { x: "9.5", df: "5" },
+  "dist-f": { x: "3.2", df1: "3", df2: "20" },
+  "dist-pois": { k: "2", lambda: "3" },
+  "dist-geom": { k: "3", p: "0.4" },
+  "dist-nbinom": { k: "6", r: "3", p: "0.5" },
+  "dist-exp": { x: "1.5", rate: "1" },
+  "dist-gamma": { x: "2.5", shape: "2", scale: "1" },
+  "dist-beta": { x: "0.6", alpha: "2", beta: "2" },
+  "dist-unif": { x: "0.3", a: "0", b: "1" },
+  "dist-weibull": { x: "1.2", scale: "1", shape: "1.5" },
+  "dist-lognorm": { x: "1.8", mean: "0", sd: "1" },
+  "dist-logistic": { x: "0.8", mean: "0", scale: "1" },
+  "final-grade": { current: "86", desired: "88", finalWeight: "30" },
   moe: { kind: "proportion", n: "100", p: "0.5", level: "0.95" },
 };
 
@@ -367,7 +396,7 @@ const FIELD_FALLBACKS: Record<string, string> = {
  */
 export function sampleValuesFor(
   engine: string,
-  fields: { name: string; type?: string; defaultValue?: string }[],
+  fields: FieldDef[],
   prev: Record<string, string>,
 ): Record<string, string> {
   const next = { ...prev };
@@ -376,8 +405,9 @@ export function sampleValuesFor(
   for (const f of fields) {
     if (byEngine[f.name] != null) next[f.name] = byEngine[f.name];
     else if (f.defaultValue != null && f.defaultValue !== "") next[f.name] = f.defaultValue;
-    else if (FIELD_FALLBACKS[f.name] != null) next[f.name] = FIELD_FALLBACKS[f.name];
-    else if (f.type === "textarea" && f.name === "data") next[f.name] = UNI;
+    else if (f.type === "textarea" && /^[-\d]/.test(f.placeholder ?? "")) next[f.name] = f.placeholder!;
+    else if (!isOptional(f) && FIELD_FALLBACKS[f.name] != null) next[f.name] = FIELD_FALLBACKS[f.name];
+    else if (f.type === "textarea" && f.placeholder && !isOptional(f)) next[f.name] = f.placeholder;
   }
 
   return next;

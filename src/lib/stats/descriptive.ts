@@ -14,7 +14,7 @@ export function mode(arr: number[]): number[] {
   let max = 0;
   for (const c of freq.values()) max = Math.max(max, c);
   if (max <= 1) return [];
-  return [...freq.entries()].filter(([, c]) => c === max).map(([v]) => v);
+  return [...freq.entries()].filter(([, c]) => c === max).map(([v]) => v).toSorted((a, b) => a - b);
 }
 
 export function variance(arr: number[], sample = true) {

@@ -1,5 +1,6 @@
 import jStat from "jstat";
 import { stdev } from "./descriptive";
+import { invert } from "./multivariate";
 
 export type SurvivalRow = { t: number; e: number; g: string };
 
@@ -73,9 +74,11 @@ export function logRankTest(rows: SurvivalRow[]): { chi2: number; df: number; p:
   const useGroups = groups.length >= 2 ? groups : [...new Set(rows.map((r) => r.g))];
   if (useGroups.length < 2) throw new Error("Log-rank needs at least 2 groups (add a group column).");
 
-  type Stat = { O: number; E: number; V: number };
+  type Stat = { O: number; E: number };
+  // Covariance of (O − E) for the first k−1 groups (Mantel–Cox).
+  const cov = Array.from({ length: useGroups.length - 1 }, () => Array(useGroups.length - 1).fill(0));
   const acc = new Map<string, Stat>();
-  for (const g of useGroups) acc.set(g, { O: 0, E: 0, V: 0 });
+  for (const g of useGroups) acc.set(g, { O: 0, E: 0 });
 
   const sorted = rows.toSorted((a, b) => a.t - b.t);
   const eventTimes = [...new Set(sorted.filter((r) => r.e === 1).map((r) => r.t))].toSorted((a, b) => a - b);
@@ -92,7 +95,7 @@ export function logRankTest(rows: SurvivalRow[]): { chi2: number; df: number; p:
   
     const dAtT = sorted.filter((r) => r.t === t && r.e === 1);
     const d = dAtT.length;
-    if (n <= 1 || d === 0) continue;
+    if (n < 1 || d === 0) continue;
 
     for (const g of useGroups) {
       const n_g = atRisk.get(g) ?? 0;
@@ -102,30 +105,23 @@ export function logRankTest(rows: SurvivalRow[]): { chi2: number; df: number; p:
       st.E += (d * n_g) / n;
     }
 
-    if (useGroups.length === 2) {
-      const [g1, g2] = useGroups;
-      const n1 = atRisk.get(g1) ?? 0;
-      const n2 = atRisk.get(g2) ?? 0;
-      const v =
-        n > 1 ? (n1 * n2 * d * (n - d)) / (n * n * (n - 1)) : 0;
-      const st1 = acc.get(g1)!;
-      st1.V += v;
+    if (n > 1) {
+      const c = (d * (n - d)) / (n - 1);
+      for (let a = 0; a < cov.length; a++) {
+        const na = (atRisk.get(useGroups[a]) ?? 0) / n;
+        for (let b = 0; b < cov.length; b++) {
+          const nb = (atRisk.get(useGroups[b]) ?? 0) / n;
+          cov[a][b] += c * na * ((a === b ? 1 : 0) - nb);
+        }
+      }
     }
   }
 
-  let chi2: number;
   const df = useGroups.length - 1;
-  if (useGroups.length === 2) {
-    const [g1] = useGroups;
-    const { O, E, V } = acc.get(g1)!;
-    chi2 = V > 0 ? ((O - E) ** 2) / V : 0;
-  } else {
-    chi2 = 0;
-    for (const g of useGroups) {
-      const { O, E } = acc.get(g)!;
-      if (E > 0) chi2 += ((O - E) ** 2) / E;
-    }
-  }
+  const diff = useGroups.slice(0, df).map((g) => acc.get(g)!.O - acc.get(g)!.E);
+  if (eventTimes.length === 0) throw new Error("No events (event = 1) were found.");
+  const inv = invert(cov);
+  const chi2 = diff.reduce((s, a, i) => s + a * inv[i].reduce((t, v, j) => t + v * diff[j], 0), 0);
   const p = 1 - jStat.chisquare.cdf(chi2, df);
   return { chi2, df, p, groups: useGroups };
 }
@@ -216,6 +212,9 @@ export function coxFromRows(rows: SurvivalRow[]): ReturnType<typeof coxPartialLi
     throw new Error("Cox needs a group / covariate column (time,event,group).");
   }
   const x = encodeBinaryCovariate(groups);
+  if (!x.every(Number.isFinite)) {
+    throw new Error("This Cox calculator fits one covariate: use exactly two group labels, or a numeric covariate.");
+  }
   const sx = stdev(x, false);
   if (sx < 1e-12) throw new Error("Covariate has no variation (need 2+ group levels).");
   const times = rows.map((r) => r.t);

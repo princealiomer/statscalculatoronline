@@ -1,4 +1,6 @@
 import { fmt, type CalcResult } from "@/lib/stats/format";
+import { DAY_MS, isoDate, parseClock, parseDate, today } from "./dates";
+import { randInt, shuffle } from "./random";
 
 type Input = Record<string, string>;
 
@@ -12,32 +14,23 @@ function num(input: Input, key: string, fallback?: number) {
   return v;
 }
 
+/** IUPAC abridged standard atomic weights; mass number of the longest-lived isotope where none is defined. */
 const ATOMIC: Record<string, number> = {
-  H: 1.008,
-  He: 4.003,
-  Li: 6.941,
-  C: 12.011,
-  N: 14.007,
-  O: 15.999,
-  F: 18.998,
-  Na: 22.99,
-  Mg: 24.305,
-  Al: 26.982,
-  Si: 28.086,
-  P: 30.974,
-  S: 32.065,
-  Cl: 35.453,
-  K: 39.098,
-  Ca: 40.078,
-  Fe: 55.845,
-  Cu: 63.546,
-  Zn: 65.38,
-  Br: 79.904,
-  Ag: 107.868,
-  I: 126.904,
-  Ba: 137.327,
-  Au: 196.967,
-  Pb: 207.2,
+  H: 1.008, He: 4.0026, Li: 6.94, Be: 9.0122, B: 10.81, C: 12.011, N: 14.007, O: 15.999,
+  F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085, P: 30.974, S: 32.06,
+  Cl: 35.45, Ar: 39.95, K: 39.098, Ca: 40.078, Sc: 44.956, Ti: 47.867, V: 50.942, Cr: 51.996,
+  Mn: 54.938, Fe: 55.845, Co: 58.933, Ni: 58.693, Cu: 63.546, Zn: 65.38, Ga: 69.723,
+  Ge: 72.63, As: 74.922, Se: 78.971, Br: 79.904, Kr: 83.798, Rb: 85.468, Sr: 87.62,
+  Y: 88.906, Zr: 91.224, Nb: 92.906, Mo: 95.95, Tc: 98, Ru: 101.07, Rh: 102.91, Pd: 106.42,
+  Ag: 107.87, Cd: 112.41, In: 114.82, Sn: 118.71, Sb: 121.76, Te: 127.6, I: 126.9,
+  Xe: 131.29, Cs: 132.91, Ba: 137.33, La: 138.91, Ce: 140.12, Pr: 140.91, Nd: 144.24,
+  Pm: 145, Sm: 150.36, Eu: 151.96, Gd: 157.25, Tb: 158.93, Dy: 162.5, Ho: 164.93, Er: 167.26,
+  Tm: 168.93, Yb: 173.05, Lu: 174.97, Hf: 178.49, Ta: 180.95, W: 183.84, Re: 186.21,
+  Os: 190.23, Ir: 192.22, Pt: 195.08, Au: 196.97, Hg: 200.59, Tl: 204.38, Pb: 207.2,
+  Bi: 208.98, Po: 209, At: 210, Rn: 222, Fr: 223, Ra: 226, Ac: 227, Th: 232.04, Pa: 231.04,
+  U: 238.03, Np: 237, Pu: 244, Am: 243, Cm: 247, Bk: 247, Cf: 251, Es: 252, Fm: 257, Md: 258,
+  No: 259, Lr: 262, Rf: 267, Db: 268, Sg: 269, Bh: 270, Hs: 269, Mt: 278, Ds: 281, Rg: 282,
+  Cn: 285, Nh: 286, Fl: 289, Mc: 290, Lv: 293, Ts: 294, Og: 294,
 };
 
 /** Parse formulas with optional parentheses, e.g. Ca(OH)2 → Ca:1 O:2 H:2 */
@@ -96,14 +89,24 @@ function pmt(principal: number, annualRatePct: number, years: number) {
 export function runSoupExtras(engine: string, input: Input): CalcResult | null {
   switch (engine) {
     case "molar-mass": {
-      const formula = (input.formula ?? "H2O").replace(/\s+/g, "");
-      const counts = parseFormula(formula);
+      const formula = (input.formula ?? "H2O")
+        .replace(/\s+/g, "")
+        .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080))
+        .replace(/\[/g, "(")
+        .replace(/\]/g, ")");
+      if (!formula) throw new Error("Enter a formula like H2O, C6H12O6, or Ca(OH)2.");
+      // Hydrates: CuSO4·5H2O = CuSO4 + 5 × H2O
+      const counts = new Map<string, number>();
+      for (const part of formula.split(/[·•*.]/)) {
+        const [, coef, body] = part.match(/^(\d*)(.*)$/)!;
+        parseFormula(body, coef ? Number(coef) : 1, counts);
+      }
       let total = 0;
       const parts: string[] = [];
       for (const [el, n] of counts) {
         const w = ATOMIC[el] * n;
         total += w;
-        parts.push(`${el}:${fmt(w)}`);
+        parts.push(`${el}×${n}: ${fmt(w)}`);
       }
       return ok(
         [
@@ -158,6 +161,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
         );
       }
       const total = num(input, "totalInches", 70);
+      if (total < 0) throw new Error("Enter a length of 0 or more.");
       const ft = Math.floor(total / 12);
       const inches = total - ft * 12;
       return ok(
@@ -213,7 +217,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     case "dice-roll": {
       const sides = Math.max(2, Math.floor(num(input, "sides", 6)));
       const count = Math.min(100, Math.max(1, Math.floor(num(input, "count", 2))));
-      const rolls = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+      const rolls = Array.from({ length: count }, () => 1 + randInt(sides));
       return ok(
         [
           { label: "Dice", value: `${count}d${sides}` },
@@ -226,13 +230,10 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
 
     case "lottery": {
       const max = Math.max(2, Math.floor(num(input, "max", 49)));
-      const picks = Math.min(max, Math.max(1, Math.floor(num(input, "picks", 6))));
-      const pool = Array.from({ length: max }, (_, i) => i + 1);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      const nums = pool.slice(0, picks).toSorted((a, b) => a - b);
+      const picks = Math.max(1, Math.floor(num(input, "picks", 6)));
+      if (max > 10000) throw new Error("The highest number can be at most 10,000.");
+      if (picks > max) throw new Error("You cannot pick more numbers than the pool contains.");
+      const nums = shuffle(Array.from({ length: max }, (_, i) => i + 1)).slice(0, picks).toSorted((a, b) => a - b);
       return ok(
         [{ label: "Numbers", value: nums.join(", ") }],
         [{ title: "Lottery pick", detail: `${picks} unique from 1…${max}` }],
@@ -248,13 +249,14 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       let alphabet = lower + upper + digits;
       if ((input.symbols ?? "yes") === "yes") alphabet += symbols;
       let out = "";
-      for (let i = 0; i < length; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+      for (let i = 0; i < length; i++) out += alphabet[randInt(alphabet.length)];
       return ok(
         [
           { label: "Length", value: length },
           { label: "Password", value: out },
+          { label: "Strength (bits of entropy)", value: Math.floor(length * Math.log2(alphabet.length)) },
         ],
-        [{ title: "Password generator", detail: "Cryptographically-ish random from selected alphabet (Math.random)" }],
+        [{ title: "Password generator", detail: "Generated in your browser with crypto.getRandomValues; nothing is sent or stored" }],
       );
     }
 
@@ -283,6 +285,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     case "batting-avg": {
       const hits = num(input, "hits", 120);
       const ab = num(input, "ab", 400);
+      if (hits < 0 || hits > ab) throw new Error("Hits must be between 0 and at-bats.");
       if (ab <= 0) throw new Error("At-bats must be > 0.");
       return ok(
         [{ label: "Batting average", value: (hits / ab).toFixed(3) }],
@@ -292,41 +295,55 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
 
     case "era-calc": {
       const er = num(input, "er", 25);
-      const ip = num(input, "ip", 120);
-      if (ip <= 0) throw new Error("Innings pitched must be > 0.");
+      const rawIp = num(input, "ip", 120);
+      if (rawIp <= 0) throw new Error("Innings pitched must be > 0.");
+      if (er < 0) throw new Error("Earned runs cannot be negative.");
+      // Box-score notation: .1 = one out (⅓ inning), .2 = two outs (⅔ inning).
+      const outs = Math.round((rawIp % 1) * 10);
+      const boxScore = Math.abs((rawIp % 1) * 10 - outs) < 1e-6 && (outs === 1 || outs === 2);
+      const ip = boxScore ? Math.floor(rawIp) + outs / 3 : rawIp;
       return ok(
-        [{ label: "ERA", value: fmt((er * 9) / ip) }],
-        [{ title: "ERA", detail: `(ER × 9) / IP` }],
+        [
+          { label: "ERA", value: fmt((er * 9) / ip, 2) },
+          { label: "Innings used", value: fmt(ip) },
+        ],
+        [{ title: "ERA", detail: `(ER × 9) / IP${boxScore ? `, reading .${outs} as ${outs} out${outs > 1 ? "s" : ""}` : ""}` }],
       );
     }
 
     case "pregnancy-due": {
-      const lmp = new Date(input.lmp ?? "2026-01-15");
-      if (Number.isNaN(lmp.getTime())) throw new Error("Enter LMP as YYYY-MM-DD.");
-      const due = new Date(lmp.getTime() + 280 * 86400000);
-      const today = new Date();
-      const daysPregnant = Math.floor((today.getTime() - lmp.getTime()) / 86400000);
-      const weeks = Math.floor(Math.max(0, daysPregnant) / 7);
-      const days = Math.max(0, daysPregnant) % 7;
+      const lmp = parseDate(input.lmp ?? "2026-01-15", "the first day of the last period");
+      const now = today();
+      if (lmp > now) throw new Error("The last period date is in the future.");
+      const due = new Date(lmp.getTime() + 280 * DAY_MS);
+      const elapsed = Math.round((now.getTime() - lmp.getTime()) / DAY_MS);
+      const remaining = 280 - elapsed;
       return ok(
         [
-          { label: "Estimated due date", value: due.toISOString().slice(0, 10) },
-          { label: "Gestational age", value: `${weeks}w ${days}d` },
+          { label: "Estimated due date", value: isoDate(due) },
+          ...(elapsed <= 301
+            ? [
+                { label: "Gestational age today", value: `${Math.floor(elapsed / 7)}w ${elapsed % 7}d` },
+                { label: remaining >= 0 ? "Days until due date" : "Days past due date", value: Math.abs(remaining) },
+              ]
+            : [{ label: "Status", value: "This due date has already passed" }]),
         ],
         [{ title: "Naegele’s rule", detail: "LMP + 280 days (estimate only)" }],
       );
     }
 
     case "period-estimate": {
-      const last = new Date(input.last ?? "2026-03-01");
-      const cycle = Math.max(20, Math.floor(num(input, "cycle", 28)));
-      if (Number.isNaN(last.getTime())) throw new Error("Enter last period start YYYY-MM-DD.");
-      const next = new Date(last.getTime() + cycle * 86400000);
-      const ovulation = new Date(next.getTime() - 14 * 86400000);
+      const last = parseDate(input.last ?? "2026-03-01", "the last period start");
+      const cycle = num(input, "cycle", 28);
+      if (!Number.isInteger(cycle) || cycle < 15 || cycle > 60) {
+        throw new Error("Cycle length must be a whole number from 15 to 60 days.");
+      }
+      const next = new Date(last.getTime() + cycle * DAY_MS);
+      const ovulation = new Date(next.getTime() - 14 * DAY_MS);
       return ok(
         [
-          { label: "Next period (est.)", value: next.toISOString().slice(0, 10) },
-          { label: "Ovulation (est.)", value: ovulation.toISOString().slice(0, 10) },
+          { label: "Next period (est.)", value: isoDate(next) },
+          { label: "Ovulation (est.)", value: isoDate(ovulation) },
           { label: "Cycle length", value: cycle },
         ],
         [{ title: "Cycle estimate", detail: "Educational estimate only, not medical advice" }],
@@ -334,8 +351,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     }
 
     case "day-of-week": {
-      const d = new Date(input.date ?? "2026-11-10");
-      if (Number.isNaN(d.getTime())) throw new Error("Enter date YYYY-MM-DD.");
+      const d = parseDate(input.date ?? "2026-11-10", "the date");
       const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       return ok(
         [{ label: "Day", value: names[d.getUTCDay()] }],
@@ -344,14 +360,14 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     }
 
     case "work-hours": {
-      const start = input.start ?? "09:00";
-      const end = input.end ?? "17:00";
-      const breakMin = num(input, "breakMin", 30);
-      const [sh, sm] = start.split(":").map(Number);
-      const [eh, em] = end.split(":").map(Number);
-      if (![sh, sm, eh, em].every(Number.isFinite)) throw new Error("Use HH:MM times.");
-      let mins = eh * 60 + em - (sh * 60 + sm) - breakMin;
-      if (mins < 0) mins += 24 * 60;
+      const start = parseClock(input.start ?? "09:00", "the start time");
+      const end = parseClock(input.end ?? "17:00", "the end time");
+      const breakMin = input.breakMin?.trim() === "" ? 0 : num(input, "breakMin", 30);
+      if (breakMin < 0) throw new Error("The break cannot be negative.");
+      // An end time earlier than the start means the shift ran past midnight.
+      const shift = (end - start + 1440) % 1440;
+      const mins = shift - breakMin;
+      if (mins < 0) throw new Error("The break is longer than the shift.");
       return ok(
         [
           { label: "Worked minutes", value: mins },
@@ -366,9 +382,11 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const principal = num(input, "principal", 20000);
       const rate = num(input, "rate", 6);
       const years = num(input, "years", 3);
-      const payment = pmt(principal, rate, years);
+      if (principal <= 0 || rate < 0) throw new Error("The loan amount must be positive and the rate cannot be negative.");
+      const payment = pmt(principal, rate, Math.round(years * 12) / 12);
       const r = rate / 100 / 12;
-      const n = Math.min(360, Math.round(years * 12));
+      const n = Math.round(years * 12);
+      if (n > 1200) throw new Error("Enter a term of 100 years or less.");
       let bal = principal;
       const rows: string[] = [];
       let interestTotal = 0;
@@ -397,6 +415,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const salvage = num(input, "salvage", 1000);
       const years = num(input, "years", 5);
       if (years <= 0) throw new Error("Years must be > 0.");
+      if (cost < 0 || salvage < 0 || salvage > cost) throw new Error("Salvage value must be between 0 and the cost.");
       const annual = (cost - salvage) / years;
       return ok(
         [
@@ -410,7 +429,9 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
     case "declining-balance": {
       const cost = num(input, "cost", 10000);
       const rate = num(input, "rate", 40);
-      const years = Math.min(20, Math.max(1, Math.floor(num(input, "years", 5))));
+      const years = num(input, "years", 5);
+      if (!Number.isInteger(years) || years < 1 || years > 50) throw new Error("Years must be a whole number from 1 to 50.");
+      if (rate <= 0 || rate > 100) throw new Error("The depreciation rate must be above 0% and at most 100%.");
       let book = cost;
       const rows: string[] = [];
       for (let y = 1; y <= years; y++) {
@@ -433,6 +454,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const years = num(input, "years", 5);
       const r = rate / 100 / 12;
       const n = years * 12;
+      if (payment <= 0 || n <= 0 || rate < 0) throw new Error("Payment and term must be positive, and the rate cannot be negative.");
       const principal = r === 0 ? payment * n : (payment * ((1 + r) ** n - 1)) / (r * (1 + r) ** n);
       return ok(
         [
@@ -454,6 +476,9 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const payment = Math.max(0, Math.min(maxHousing, maxTotal));
       const r = rate / 100 / 12;
       const n = years * 12;
+      if (income <= 0 || n <= 0 || rate < 0) throw new Error("Income and term must be positive, and the rate cannot be negative.");
+      if (downPct < 0 || downPct >= 100) throw new Error("The down payment must be from 0% to below 100%.");
+      if (maxTotal <= 0) throw new Error("Existing debts already use the full 36% debt-to-income limit.");
       const loan = r === 0 ? payment * n : (payment * ((1 + r) ** n - 1)) / (r * (1 + r) ** n);
       const price = loan / (1 - downPct / 100);
       return ok(
@@ -471,6 +496,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const gallons = num(input, "gallons", 10);
       const price = num(input, "price", 3.5);
       if (gallons <= 0) throw new Error("Gallons must be > 0.");
+      if (miles <= 0) throw new Error("Miles must be > 0.");
       const mpg = miles / gallons;
       return ok(
         [
@@ -486,12 +512,13 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const w = num(input, "width", 1920);
       const h = num(input, "height", 1080);
       const mode = input.mode ?? "width";
+      if (w <= 0 || h <= 0 || num(input, "target", 800) <= 0) throw new Error("Sizes must be greater than 0.");
       if (mode === "width") {
         const nw = num(input, "target", 800);
         const nh = (h * nw) / w;
         return ok(
           [
-            { label: "New size", value: `${fmt(nw)} × ${fmt(nh)}` },
+            { label: "New size", value: `${Math.round(nw)} × ${Math.round(nh)} px` },
             { label: "Scale", value: `${fmt((nw / w) * 100)}%` },
           ],
           [{ title: "Resize by width", detail: "Keep aspect ratio" }],
@@ -501,7 +528,7 @@ export function runSoupExtras(engine: string, input: Input): CalcResult | null {
       const nw = (w * nh) / h;
       return ok(
         [
-          { label: "New size", value: `${fmt(nw)} × ${fmt(nh)}` },
+          { label: "New size", value: `${Math.round(nw)} × ${Math.round(nh)} px` },
           { label: "Scale", value: `${fmt((nh / h) * 100)}%` },
         ],
         [{ title: "Resize by height", detail: "Keep aspect ratio" }],

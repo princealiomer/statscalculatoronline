@@ -1,11 +1,22 @@
 /** Parse numbers from comma / space / newline separated text. */
 export function parseNumbers(text: string): number[] {
   return text
+    // "$1,200" is one amount; without a currency sign, commas always separate values.
+    .replace(/[$€£]\d{1,3}(?:,\d{3})+(?!\d)/g, (m) => m.replace(/,/g, ""))
     .split(/[\s,;|\t\n\r]+/)
-    .map((s) => s.trim())
+    .map(cleanNumericToken)
     .filter(Boolean)
     .map(Number)
     .filter((n) => Number.isFinite(n));
+}
+
+/** Drop currency / percent signs and normalize typographic minus signs. */
+export function cleanNumericToken(token: string): string {
+  return token
+    .trim()
+    .replace(/[\u2212\u2013]/g, "-")
+    .replace(/^([+-]?)[$€£]/, "$1")
+    .replace(/%$/, "");
 }
 
 /** Parse two columns of paired data (x y per line, or two comma-separated lists). */
@@ -142,18 +153,48 @@ export function parseManovaRows(text: string): { group: string; y: number[] }[] 
   return rows;
 }
 
-/** Parse contingency table: rows of comma-separated counts. */
+/**
+ * Parse rows of numbers. A leading header row is skipped; a stray non-numeric
+ * cell is an error, because dropping it would shift every later column.
+ */
 export function parseMatrix(text: string): number[][] {
-  return text
+  const lines = text
     .trim()
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) =>
-      l
-        .split(/[,;\t\s]+/)
-        .map(Number)
-        .filter((n) => Number.isFinite(n)),
-    )
-    .filter((r) => r.length > 0);
+    .filter(Boolean);
+  const rows: number[][] = [];
+  lines.forEach((line, i) => {
+    const cells = line.split(/[,;\t\s]+/).map(cleanNumericToken).filter(Boolean);
+    if (!cells.length) return;
+    const nums = cells.map(Number);
+    if (nums.every(Number.isFinite)) {
+      rows.push(nums);
+      return;
+    }
+    const isHeader = i === 0 && lines.length > 1 && nums.every((n) => !Number.isFinite(n));
+    if (isHeader) return;
+    const bad = cells[nums.findIndex((n) => !Number.isFinite(n))];
+    throw new Error(`Row ${i + 1} contains “${bad}”, which is not a number.`);
+  });
+  return rows;
+}
+
+/** parseMatrix, plus a check that every row has the same number of columns. */
+export function parseTable(text: string): number[][] {
+  const rows = parseMatrix(text);
+  const odd = rows.findIndex((r) => r.length !== rows[0].length);
+  if (odd > 0) {
+    throw new Error(
+      `Every row needs the same number of values. Row 1 has ${rows[0].length}, but row ${odd + 1} has ${rows[odd].length}.`,
+    );
+  }
+  return rows;
+}
+
+/** Groups for variance tests: labeled, blank-line separated, or one group per line. */
+export function parseLineGroups(text: string): number[][] {
+  const { groups } = parseGroups(text);
+  const found = groups.length >= 2 ? groups : text.split(/\r?\n/).map(parseNumbers);
+  return found.filter((g) => g.length >= 2);
 }

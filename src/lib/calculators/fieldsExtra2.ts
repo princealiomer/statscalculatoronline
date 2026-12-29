@@ -1,3 +1,4 @@
+import { when } from "@/lib/calculators/fieldHelpers";
 import type { FieldDef } from "@/lib/calculators/fields";
 
 export function fieldsExtra2(engine: string): FieldDef[] | null {
@@ -46,7 +47,9 @@ export function fieldsExtra2(engine: string): FieldDef[] | null {
     case "frac-simplify":
     case "frac-to-dec":
     case "improper-to-mixed":
-      return [n("n", "Numerator", "8"), n("d", "Denominator", "12")];
+      return engine === "improper-to-mixed"
+        ? [n("n", "Numerator", "17"), n("d", "Denominator", "5")]
+        : [n("n", "Numerator", "8"), n("d", "Denominator", "12")];
     case "dec-to-frac":
       return [n("value", "Decimal", "0.75"), n("precision", "Max denominator", "10000")];
     case "mixed-to-improper":
@@ -114,9 +117,8 @@ export function fieldsExtra2(engine: string): FieldDef[] | null {
           { value: "to-inches", label: "ft+in → total inches" },
           { value: "from-inches", label: "inches → ft+in" },
         ], "to-inches"),
-        n("ft", "Feet", "5"),
-        n("inches", "Inches", "10"),
-        n("totalInches", "Total inches", "70"),
+        ...when("mode", ["to-inches"], n("ft", "Feet", "5"), n("inches", "Inches", "10")),
+        ...when("mode", ["from-inches"], n("totalInches", "Total inches", "70")),
       ];
     case "gravel":
     case "mulch":
@@ -128,11 +130,8 @@ export function fieldsExtra2(engine: string): FieldDef[] | null {
           { value: "rect", label: "Rectangular" },
           { value: "cyl", label: "Cylindrical" },
         ], "rect"),
-        n("length", "Length (ft)", "4"),
-        n("width", "Width (ft)", "3"),
-        n("height", "Height (ft)", "2"),
-        n("r", "Radius (ft)", "2"),
-        n("h", "Height/length (ft)", "5"),
+        ...when("shape", ["rect"], n("length", "Length (ft)", "4"), n("width", "Width (ft)", "3"), n("height", "Height (ft)", "2")),
+        ...when("shape", ["cyl"], n("r", "Radius (ft)", "2"), n("h", "Height or length (ft)", "5")),
       ];
     case "dice-roll":
       return [n("sides", "Sides", "6"), n("count", "Number of dice", "2")];
@@ -205,9 +204,9 @@ export function fieldsExtra2(engine: string): FieldDef[] | null {
           { value: "distance", label: "Distance" },
           { value: "time", label: "Time" },
         ], "speed"),
-        n("distance", "Distance", "120"),
-        n("time", "Time", "2"),
-        n("speed", "Speed", "60"),
+        ...when("solve", ["speed", "time"], n("distance", "Distance", "120")),
+        ...when("solve", ["speed", "distance"], n("time", "Time", "2")),
+        ...when("solve", ["distance", "time"], n("speed", "Speed", "60")),
       ];
     default:
       return null;

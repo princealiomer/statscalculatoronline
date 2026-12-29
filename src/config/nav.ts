@@ -106,6 +106,7 @@ export const footerPopular = [
 ] as const;
 
 export const resourceLinks = [
+  { title: "AP Statistics Calculators", href: "/calculators/ap-statistics-calculators" },
   { title: "Statistical Tables Hub", href: "/resources/statistical-tables" },
   { title: "Z-Table", href: "/resources/statistical-tables/z-table" },
   { title: "t-Table", href: "/resources/statistical-tables/t-table" },

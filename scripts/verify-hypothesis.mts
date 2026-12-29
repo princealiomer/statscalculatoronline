@@ -28,9 +28,9 @@ const inputs: Record<string, Record<string, string>> = {
   dunn: { data: groups },
   "welch-anova": { data: groups },
   "rm-anova": { data: "5,6,7\n6,7,8\n7,8,9\n8,9,10" },
-  "two-way-anova": { data: "82,A,Low\n77,A,High\n68,B,Low\n85,B,High\n81,C,Low\n88,C,High" },
+  "two-way-anova": { data: "82,A,Low\n84,A,Low\n77,A,High\n79,A,High\n68,B,Low\n70,B,Low\n85,B,High\n83,B,High\n81,C,Low\n80,C,Low\n88,C,High\n91,C,High" },
   "three-way-anova": {
-    data: "5,A,X,1\n6,A,Y,1\n7,B,X,2\n8,B,Y,2\n5,A,X,2\n6,A,Y,2\n7,B,X,1\n8,B,Y,1",
+    data: "5,A,X,1\n6,A,X,1\n6,A,Y,1\n8,A,Y,1\n7,B,X,2\n9,B,X,2\n8,B,Y,2\n9,B,Y,2\n5,A,X,2\n7,A,X,2\n6,A,Y,2\n7,A,Y,2\n7,B,X,1\n8,B,X,1\n8,B,Y,1\n10,B,Y,1",
   },
   ancova: { data: "12,A,40\n14,A,42\n16,B,38\n18,B,41\n15,C,39\n17,C,43" },
   manova: { data: "A,2.1,3.2\nA,2.3,3.4\nB,4.5,5.1\nB,4.8,5.3" },

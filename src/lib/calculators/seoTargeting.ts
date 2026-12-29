@@ -644,8 +644,7 @@ export const seoBySlug: Record<string, SeoTarget> = {
     ],
   },
   "interquartile-range-calculator": {
-    metaTitle: "IQR Calculator",
-    serpTitle: "IQR Calculator — Interquartile Range",
+    metaTitle: "IQR Calculator (Interquartile Range)",
     brandMode: "none",
     keywords: [
       "iqr calculator",

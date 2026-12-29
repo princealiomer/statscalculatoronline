@@ -11,17 +11,18 @@ export function twoStageLS(y: number[], x: number[], z: number[]) {
   const xhat = zs.map((zi) => first.intercept + first.slope * zi);
   const second = simpleLinearRegression(xhat, ys);
   const beta = second.slope;
-  const residuals = ys.map((yi, i) => yi - second.intercept - beta * xhat[i]);
+  // Structural residuals use the observed x, not the first-stage fit.
+  const residuals = ys.map((yi, i) => yi - second.intercept - beta * xs[i]);
   const sse = residuals.reduce((s, e) => s + e * e, 0);
   const mxh = mean(xhat);
   const sxx = xhat.reduce((s, xh) => s + (xh - mxh) ** 2, 0);
   const se = sxx > 0 ? Math.sqrt(sse / Math.max(1, n - 2) / sxx) : NaN;
-  return { beta, se, n, firstStageF: first.slope };
+  return { beta, se, n, firstStageSlope: first.slope, firstStageF: first.t ** 2 };
 }
 
 export function rddLocalLinear(y: number[], x: number[], cutoff: number, bandwidth?: number) {
   const n = y.length;
-  if (n < 4) throw new Error("Need at least 4 observations.");
+  if (n < 5) throw new Error("Need at least 5 observations.");
   let bw =
     bandwidth != null && Number.isFinite(bandwidth) && bandwidth > 0
       ? bandwidth
@@ -39,19 +40,14 @@ export function rddLocalLinear(y: number[], x: number[], cutoff: number, bandwid
     return { Y, Xcols };
   };
   let { Y, Xcols } = filter(bw);
-  if (Y.length < 4) {
+  if (Y.length < 5) {
     bw = Math.max(...x.map((xi) => Math.abs(xi - cutoff)), bw);
     ({ Y, Xcols } = filter(bw));
   }
-  if (Y.length < 4) throw new Error(`Too few points within bandwidth ${fmtNum(bw)}; widen bandwidth.`);
+  if (Y.length < 5) throw new Error(`Too few points within bandwidth ${fmtNum(bw)}; widen bandwidth.`);
   const fit = multipleLinearRegression(Xcols, Y);
   const late = fit.beta[1];
-  const fitted = Xcols.map((row) => fit.beta[0] + row.reduce((s, v, j) => s + v * fit.beta[j + 1], 0));
-  const sse = Y.reduce((s, yi, i) => s + (yi - fitted[i]) ** 2, 0);
-  const mse = sse / Math.max(1, Y.length - 4);
-  const tMean = mean(Xcols.map((r) => r[0]));
-  const sTT = Xcols.reduce((s, r) => s + (r[0] - tMean) ** 2, 0);
-  const se = sTT > 0 ? Math.sqrt(mse / sTT) : NaN;
+  const se = fit.se[1];
   return { late, se, n: Y.length, bandwidth: bw, cutoff };
 }
 
@@ -62,6 +58,9 @@ function fmtNum(v: number) {
 export function panelFixedEffects(y: number[], x: number[], entity: (string | number)[]) {
   const n = y.length;
   if (n < 3) throw new Error("Need at least 3 rows (y,x,entity).");
+  if (n - new Set(entity.map(String)).size - 1 < 1) {
+    throw new Error("Add more rows per entity: the standard error needs more observations than entities + 1.");
+  }
   const entKey = entity.map(String);
   const sums = new Map<string, { sy: number; sx: number; c: number }>();
   for (let i = 0; i < n; i++) {
